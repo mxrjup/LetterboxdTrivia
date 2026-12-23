@@ -9,11 +9,15 @@ main() {
   export PATH
   php -r 'exit(PHP_VERSION_ID < 80300 ? 1 : 0);' || { echo "PHP 8.3 or newer is necessary. This is $(php -r 'echo PHP_VERSION;')."; exit 1; }
 
-  git pull --ff-only --quiet
-  composer=$(command -v composer || true)
-  if [ -z "$composer" ]; then composer=composer.phar; [ -f "$composer" ] || curl -fsSL https://getcomposer.org/download/latest-stable/composer.phar -o "$composer"; fi
-  php "$composer" --version --quiet 2>/dev/null && run=(php "$composer") || run=("$composer")       # with the PHP version from above
-  "${run[@]}" install --no-dev --optimize-autoloader --no-interaction --quiet
+  # First get the newest version, then start again with the newest version of this script.
+  if [ "${1:-}" != updated ]; then git pull --ff-only --quiet; exec bash deploy.sh updated; fi
+
+  if command -v composer > /dev/null; then composer=(composer); else
+    [ -f composer.phar ] || curl -fsSL https://getcomposer.org/download/latest-stable/composer.phar -o composer.phar
+    composer=(php composer.phar)
+  fi
+  "${composer[@]}" install --no-dev --optimize-autoloader --no-interaction --no-progress
+  [ -f vendor/autoload.php ] || { echo "STOP: Composer did not install the libraries. Send the lines above to the developer."; exit 1; }
   [ -f .env ] || settings
   php artisan migrate --force
   php artisan optimize --quiet      # saves the settings and routes in files, so that each request is fast
