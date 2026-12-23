@@ -63,7 +63,7 @@ class Tmdb
 
     /**
      * The title must match and the year must be the same or differ by one. A wrong poster is worse than no poster:
-     * if two films match equally well, there is no poster.
+     * if two films match equally well, there is no poster, unless one has at least 10 times more votes (decision of Marius).
      *
      * @param  ?bool  $found  true if a film matches, also if there is no poster for it
      */
@@ -76,13 +76,14 @@ class Tmdb
             $name = array_search(Library::words($title), $names, true);
             if ($year && $filmYear && $name !== false && abs($filmYear - $year) <= 1) {
                 // The same year is better than a different one, and the title is better than the original title.
-                $best[abs($filmYear - $year) * 2 + ($name === 0 ? 0 : 1)][$film['id']] = $film['poster_path'] ?? null;
+                $best[abs($filmYear - $year) * 2 + ($name === 0 ? 0 : 1)][$film['id']] = [$film['vote_count'] ?? 0, $film['poster_path'] ?? null];
             }
         }
         $found = (bool) $best;
         ksort($best);
         $first = reset($best) ?: [];
+        rsort($first);
 
-        return count($first) === 1 ? reset($first) : null;
+        return count($first) === 1 || $first && $first[0][0] >= 10 * max(1, $first[1][0]) ? $first[0][1] : null;
     }
 }
