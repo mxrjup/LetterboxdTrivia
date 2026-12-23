@@ -37,6 +37,21 @@ PHP_CLI_SERVER_WORKERS=8 php artisan serve --host=0.0.0.0 --port=8000 --no-reloa
 
 If a phone cannot open the page, the firewall of the computer blocks port 8000 (on Ubuntu: `sudo ufw allow 8000/tcp`). Without the variable `PHP_CLI_SERVER_WORKERS`, PHP answers one phone at a time and the game is slow. Windows does not support this variable: use WSL there.
 
+## Put it online (Infomaniak web hosting, or any Apache with PHP and MariaDB)
+
+1. In the [Manager](https://manager.infomaniak.com), open the hosting, and the site. Set PHP 8.4. Install the free SSL certificate (Let's Encrypt).
+2. In "Databases", create a database and its user with all rights. Keep the server name (`....myd.infomaniak.com`), the database name, the user and the password.
+3. In "FTP / SSH", open "Web SSH", and paste:
+
+   ```sh
+   cd ~/sites && git clone https://github.com/mxrjup/LetterboxdTrivia.git who-rated-this && bash who-rated-this/deploy.sh
+   ```
+
+   The script asks for the values of step 2 and for the TMDB key. It writes them in `.env` on the server, installs the app, and checks PHP, the database, TMDB and the Letterboxd feed.
+4. In the advanced settings of the site, change its folder to `/sites/who-rated-this/public`. The site is online now. Never use the folder `who-rated-this` itself.
+
+To update the app later, run `bash ~/sites/who-rated-this/deploy.sh` again. To run only the checks: `php artisan check USERNAME`. Errors are in `storage/logs/`. No cron job is necessary.
+
 ## Test
 
 ```sh

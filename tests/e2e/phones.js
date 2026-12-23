@@ -17,8 +17,9 @@ async function phone(browser, k = 0) {
   return me;
 }
 
-/** Each test has its own copies of the invented players, because all tests use the same server. */
-const cast = (mark) => players.map((p) => ({ ...p, name: `${p.name.slice(0, 11)}_${mark}${test.info().repeatEachIndex}` }));
+/** Each test and each run has its own copies of the invented players, because all tests use the same database. */
+const RUN = Date.now().toString(36).slice(-4);
+const cast = (mark) => players.map((p) => ({ ...p, name: `${p.name.slice(0, 7)}_${mark}${test.info().repeatEachIndex}${RUN}` }));
 
 /** Four phones in one lobby. */
 async function lobby(browser, mark, count = 4) {
