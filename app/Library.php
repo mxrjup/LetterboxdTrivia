@@ -4,6 +4,8 @@ namespace App;
 
 use App\Models\Player;
 use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Normalizer;
 
@@ -11,8 +13,6 @@ use Normalizer;
 class Library
 {
     public const RATED_MINIMUM = 20;
-
-    private const ATTEMPTS = 5;   // MariaDB can stop one of two imports that run at the same moment: then try again
 
     /** Two entries are the same film when this key is the same. public/js/import.js has the same rule. */
     public static function key(string $title, ?int $year): string
@@ -39,7 +39,7 @@ class Library
             $byKey[self::key($film['title'], $film['year'])] ??= $film;
         }
 
-        DB::transaction(function () use ($player, $byKey, $exported) {
+        $this->alone(function () use ($player, $byKey, $exported) {
             $ids = $this->filmIds($byKey);
             DB::table('player_film')->where('player_id', $player->id)->delete();
             foreach (array_chunk($byKey, 500, true) as $chunk) {
@@ -56,7 +56,7 @@ class Library
                 'ready' => true, 'missing' => null, 'exported_at' => $exported,
                 'feed_at' => null, 'added' => null, 'version' => $player->version + 1,
             ]);
-        }, self::ATTEMPTS);
+        });
     }
 
     /**
@@ -73,7 +73,7 @@ class Library
             }
         }
 
-        return DB::transaction(function () use ($player, $byKey) {
+        return $this->alone(function () use ($player, $byKey) {
             $ids = $this->filmIds(array_map(fn ($list) => $list[0], $byKey));
             $known = DB::table('player_film')->where('player_id', $player->id)->whereIn('film_id', $ids)->get()->keyBy('film_id');
             $added = 0;
@@ -95,17 +95,17 @@ class Library
             $player->update(['feed_at' => now(), 'added' => $added, 'version' => $player->version + 1]);
 
             return $added;
-        }, self::ATTEMPTS);
+        });
     }
 
     /** Removes the player and the films that no other player has. */
     public function delete(Player $player): void
     {
-        DB::transaction(function () use ($player) {
+        $this->alone(function () use ($player) {
             DB::table('player_film')->where('player_id', $player->id)->delete();
             $player->delete();
             DB::table('films')->whereNotIn('id', DB::table('player_film')->select('film_id'))->delete();
-        }, self::ATTEMPTS);
+        });
     }
 
     /** The films of one player, for the player's own eyes only. */
@@ -136,6 +136,12 @@ class Library
         }
 
         return $films;
+    }
+
+    /** One change of the libraries at a time: two imports that add the same films can block each other in MariaDB. */
+    private function alone(Closure $change): mixed
+    {
+        return Cache::lock('library', 30)->block(20, fn () => DB::transaction($change));
     }
 
     /** @return array<string, int> the id of each film; a new film is added */
