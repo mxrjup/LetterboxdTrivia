@@ -1,0 +1,144 @@
+const { test, expect } = require('@playwright/test');
+const { phone, cast, lobby } = require('./phones.js');
+
+// The correct answer and the points, calculated a second time from the invented players, without the code of the app.
+const did = (p, film) => p.films.find((f) => f.title === film.title && f.year === film.year);
+function truth(g, people, ids) {
+  const facts = people.map((p) => did(p, g.film)), who = (f) => ids.filter((_, i) => facts[i] && f(facts[i]));
+  return { 1: () => who((f) => f.rating === g.v), 2: () => who(() => true), 3: () => who((f) => f.flag || f.entries > 1), 6: () => who((f) => f.heart), 4: () => facts[ids.indexOf(g.who)].rating,
+    5: () => { const [a, b] = g.pair, r = (x) => facts[ids.indexOf(x)].rating; expect(Math.abs(r(a) - r(b))).toBeGreaterThanOrEqual(4); return r(a) > r(b) ? a : b; } }[g.type]();
+}
+const sorted = (x) => Array.isArray(x) ? [...x].sort((a, b) => a - b) : x;
+function points(g, answer, votes) {
+  const near = Object.entries(votes).filter(([i, v]) => +i !== g.who && v !== null).map(([, v]) => Math.abs(v - answer)), best = Math.min(...near);
+  return Object.fromEntries(Object.entries(votes).map(([i, v]) => [i, v === null ? 0 : g.type === 5 ? (v === answer ? 3 : -1) : g.type === 4 ? (+i === g.who ? (v === answer ? 3 : 0) : Math.abs(v - answer) === best && (near.length > 1 || best <= 1) ? 3 : 0) : v.reduce((s, x) => s + (answer.includes(x) ? 3 : -2), 0)]));
+}
+
+test('a full game with four phones, from the import to the final ranking', async ({ browser }) => {
+  const { phones, people, code } = await lobby(browser, 'a');
+  const ids = (await phones[0].state()).players.map((p) => p.id), names = (await phones[0].state()).players.map((p) => p.name);
+  expect(code).toMatch(/^[A-Z]{6}$/);
+  people.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
+  const mine = await Promise.all(phones.map(async (p) => (await p.state()).me));
+
+  // Each player selects a character that no other player has.
+  await phones[1].tap('[data-a=next]');
+  await expect.poll(async () => { const all = await Promise.all(phones.map(async (p) => (await p.state()).players.map((x) => x.head).join())); return new Set(all).size === 1 && new Set(all[0].split(',')).size === 4; }).toBe(true);
+  await phones[0].tap('[data-a=start]');
+
+  const scores = Object.fromEntries(ids.map((i) => [i, 0])), films = new Set(); let posters = 0;
+  for (let i = 0; i < 10; i++) {
+    await Promise.all(phones.map((p) => p.until((i) => R.game?.i === i && R.game.phase === 'question', i)));
+    const views = await Promise.all(phones.map((p) => p.state())), g = views[0].game;
+    for (const v of views) expect([v.game.film, v.game.type, v.game.v, v.game.who, v.game.pair]).toEqual([g.film, g.type, g.v, g.who, g.pair]);
+    films.add(`${g.film.title}|${g.film.year}`);
+    if (g.film.poster) { posters++; await phones[3].until(() => document.querySelector('#app img')?.naturalWidth > 0); } else await expect(phones[3].page.locator('#app img')).toHaveCount(0);
+    await phones[2].sees(g.film.title);
+
+    const answer = truth(g, people, ids), votes = {};
+    for (const [k, p] of phones.entries()) {
+      if (g.type === 5 && g.pair.includes(mine[k])) { await p.sees('You do not vote on this one'); continue; }
+      // Phone 0 is always correct, phone 1 always votes for player 0, phone 2 is different each time, phone 3 does not vote on question 3.
+      const some = [ids[(i + k) % 4], ids[(i + k + 1) % 4]].sort((a, b) => a - b), v = g.type === 4 ? [answer, 1 + i, 10 - i, 5][k] : g.type === 5 ? (k ? g.pair[i % 2] : answer) : k === 0 ? answer : k === 1 ? [ids[0]] : some;
+      votes[mine[k]] = k === 3 && i === 2 ? null : v; if (votes[mine[k]] === null) continue;
+      const at = (id) => p.page.evaluate((id) => L.findIndex((x) => x.id === id), id);
+      if (g.type === 4) await p.tap(`[data-a="rate:${v}"]`); else for (const id of [].concat(v)) await p.tap(`[data-a="${g.type === 5 ? 'duo' : 'pick'}:${await at(id)}"]`);
+    }
+
+    if (i === 1) {   // one phone reloads during the question: same question, same selection, same score
+      const p = phones[1], before = await p.state();
+      await p.until(() => !sending); await p.page.reload(); await p.until(() => R?.game);
+      const after = await p.state(); expect([after.game.i, after.sel, after.conf, after.names]).toEqual([before.game.i, before.sel, before.conf, before.names]);
+    }
+
+    // Nothing that a phone received until now contains the answer or a vote of a different player.
+    await Promise.all(phones.map((p) => p.until(() => !sending)));
+    for (const [k, p] of phones.entries()) for (const m of p.messages.splice(0)) {
+      const game = m && JSON.parse(m).game; if (!game || game.i !== i || game.phase !== 'question') continue;
+      expect(Object.keys(game).filter((x) => /answer|vote[ds]|points|ratings|unrated|ranking|before/.test(x))).toEqual([]);
+      if (game.selected !== null) expect([].concat(game.selected).every((x) => [].concat(votes[mine[k]]).includes(x))).toBe(true);
+    }
+
+    for (const p of phones) if (await p.page.locator('[data-a=confirm]').count()) await p.page.locator('[data-a=confirm]').tap({ timeout: 3000 });
+    await Promise.all(phones.map((p) => p.until((i) => R.game.i === i && R.game.phase === 'reveal', i)));
+    const won = points(g, answer, votes); for (const [id, x] of Object.entries(won)) scores[id] += x;
+    const end = (await phones[2].state()).game;
+    expect(sorted(end.answer)).toEqual(sorted(answer)); expect(Object.fromEntries(Object.entries(end.votes).map(([id, v]) => [id, sorted(v)]))).toEqual(Object.fromEntries(Object.entries(votes).map(([id, v]) => [id, sorted(v)]))); expect(end.points).toEqual(won);
+    expect(Object.fromEntries(end.ranking.map((x) => [x.id, x.total]))).toEqual(scores);
+    await Promise.all(phones.map((p) => p.tap('[data-a=continue]')));
+  }
+  expect(films.size).toBe(10); expect(posters).toBeGreaterThan(0);
+
+  await Promise.all(phones.map((p) => p.until(() => R.screen === 'end')));
+  const best = Math.max(...Object.values(scores)), winners = names.filter((_, k) => scores[ids[k]] === best);
+  for (const [k, p] of phones.entries()) {
+    const list = await p.page.locator('#app ol li').allInnerTexts(); expect(list).toHaveLength(4);
+    for (const [j, id] of ids.entries()) expect(list.find((x) => x.includes(names[j])).replace('\u2212', '-')).toMatch(new RegExp(`${scores[id]}$`));
+    await p.sees(winners.length > 1 ? 'winners' : scores[mine[k]] === best ? 'You win!' : 'The winner is');
+    expect(p.errors).toEqual([]);
+  }
+
+  // Play again with new films, and one player goes back to the lobby first.
+  await phones[1].tap('[data-a=relobby]'); await phones[1].until(() => R.screen === 'lobby'); await phones[0].tap('[data-a=again]');
+  await Promise.all(phones.map((p) => p.until(() => R.game?.i === 0)));
+  const { film } = (await phones[1].state()).game; expect(films.has(`${film.title}|${film.year}`)).toBe(false);
+});
+
+test('a phone loses the network, comes back, and the game waits only for connected players', async ({ browser }) => {
+  const { phones } = await lobby(browser, 'b', 3), [a, b, c] = phones;
+  await a.tap('[data-a=start]'); await Promise.all(phones.map((p) => p.until(() => R.game?.phase === 'question')));
+  await c.context.setOffline(true);
+  await expect(c.page.locator('#net')).toBeVisible({ timeout: 10_000 }); await expect(c.page.locator('#net')).toContainText('No connection');
+  await a.until(() => R.game.absent.length === 1, null, 15_000);
+  await c.context.setOffline(false); await c.tap('[data-a=retry]').catch(() => {});
+  await expect(c.page.locator('#net')).toBeHidden({ timeout: 10_000 }); await a.until(() => R.game.absent.length === 0);
+
+  // Two phones close: the game is paused. One comes back: it continues, and the time did not run.
+  const url = c.page.url(); await b.page.goto('about:blank'); await c.page.goto('about:blank');
+  await a.sees('The game is paused', 20_000); const left = await a.page.evaluate(() => G.paused); await a.page.waitForTimeout(2500);
+  expect(await a.page.evaluate(() => G.paused)).toBe(left);
+  await c.page.goto(url); await a.until(() => R.game.paused === null, null, 10_000); await c.until(() => R?.game);
+  expect(await a.page.evaluate(() => left())).toBeGreaterThan(left - 3000);
+
+  // The front page brings a player back to the running game. A fourth person waits.
+  await b.page.goto('/'); await b.until(() => R?.game);
+  const d = await phone(browser, 3); await d.page.goto('/'); await d.tap('[data-a=join]'); await d.sees('Type the 6 letters');
+  await d.page.locator('#code').fill(url.slice(-6).toLowerCase()); await d.tap('[data-a=join]'); await d.importZip(cast('b')[3]); await d.sees('The game started without you');
+  for (const p of [...phones, d]) expect(p.errors).toEqual([]);
+});
+
+test('profile, library, update from RSS, second phone and delete', async ({ browser }) => {
+  const { phones, people, code } = await lobby(browser, 'c', 3), [a, b] = phones, [me] = people;
+  const second = await phone(browser, 2); await second.page.goto('/'); await second.tap('[data-a=login]');
+  await second.page.locator('#user').fill('nobody_here'); await second.tap('[data-a=dologin]'); await second.sees('No player has this name');
+  await second.page.locator('#user').fill(me.name.toUpperCase()); await second.tap('[data-a=dologin]'); await second.tap('[data-a=profile]');
+  await second.sees(`${me.films.length} films, ${me.films.filter((f) => f.rating).length} ratings`); await second.sees('No update until now.');
+  await second.tap('[data-a=update]'); await second.sees('1 film added.'); await second.sees(`${me.films.length + 1} films`);
+
+  await second.tap('[data-a=library]'); await expect(second.page.locator('#app li')).toHaveCount(me.films.length + 1);
+  await expect(second.page.locator('#app li', { hasText: 'A Brand New Film' })).toHaveCount(1); await expect(second.page.locator('#app li', { hasText: 'Not rated' })).toHaveCount(me.films.filter((f) => !f.rating).length);
+  await second.page.goBack(); await second.tap('[data-a=library]');
+
+  await a.tap('[data-a=start]'); await b.until(() => R.game);
+  await second.tap('[data-a=profile]'); await second.sees('when your game has ended'); await second.tap('[data-a=library]'); await second.sees('Your library shows the answers');
+  await second.tap('[data-a=togame]'); await second.until(() => R?.game); expect((await second.state()).code).toBe(code);
+
+  // A player who is not in a game deletes everything.
+  const d = await phone(browser, 1), gone = { ...cast('c')[3], name: 'goodbye_c' }; await d.page.goto('/'); await d.tap('[data-a=login]'); await d.tap('[data-a=import]'); await d.importZip(gone);
+  await d.tap('[data-a=profile]'); await d.tap('[data-a=delete]'); await d.tap('[data-a=wipe]'); await expect(d.page.locator('[data-a=login]')).toBeVisible();
+  await d.page.reload(); await d.tap('[data-a=login]'); await d.page.locator('#user').fill('goodbye_c'); await d.tap('[data-a=dologin]'); await d.sees('No player has this name');
+  for (const p of [...phones, second, d]) expect(p.errors).toEqual([]);
+});
+
+test('wrong files, and the friends see who is not ready', async ({ browser }) => {
+  const { phones, code } = await lobby(browser, 'd', 3), [a] = phones, d = await phone(browser, 1), late = cast('d')[3];
+  await d.page.goto(`/${code}`); await expect(d.page.locator('#code')).toHaveValue(code); await d.tap('[data-a=join]');
+  await d.choose('[data-a=select]', '<img src=x onerror=alert(1)>.zip', 'no zip'); await d.sees('This is not a Letterboxd export'); await d.sees('<img src=x onerror=alert(1)>.zip');
+  const { zip, fileName } = require('../fixtures/zip.js'), few = { ...late, films: late.films.map((f, i) => ({ ...f, rating: i < 12 ? 6 : null })) };
+  await d.choose('[data-a=select]', fileName(late.name), zip(few)); await d.sees('Something is missing'); await d.sees('12 of 20'); await d.sees('Rate 8 more films');
+  await a.sees('ratings missing'); await a.sees('1 player is not ready');
+  await d.page.reload(); await d.sees('Get your films from Letterboxd');
+  await d.importZip(late); await d.until(() => R?.screen === 'lobby'); await a.sees('Start the game');
+  await d.tap('[data-a=leave]'); await a.until(() => R.players.length === 3, null, 5000);
+  for (const p of [...phones, d]) expect(p.errors).toEqual([]);
+});
