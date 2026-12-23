@@ -14,8 +14,9 @@ function points(g, answer, votes) {
   return Object.fromEntries(Object.entries(votes).map(([i, v]) => [i, v === null ? 0 : g.type === 5 ? (v === answer ? 3 : -1) : g.type === 4 ? (+i === g.who ? (v === answer ? 3 : 0) : Math.abs(v - answer) === best && (near.length > 1 || best <= 1) ? 3 : 0) : v.reduce((s, x) => s + (answer.includes(x) ? 3 : -2), 0)]));
 }
 
-test('a full game with four phones, from the import to the final ranking', async ({ browser }) => {
-  const { phones, people, code } = await lobby(browser, 'a');
+const PC = { computer: true }, FR = { lang: 'fr' };
+for (const [k, [title, kinds]] of [['four phones', []], ['four computers', [PC, PC, PC, PC]], ['phones and computers, in English and in French', [PC, FR, { ...PC, ...FR }, {}]]].entries()) test(`a full game with ${title}, from the import to the final ranking`, async ({ browser }) => {
+  const { phones, people, code } = await lobby(browser, 'agh'[k], 4, kinds);
   const ids = (await phones[0].state()).players.map((p) => p.id), names = (await phones[0].state()).players.map((p) => p.name);
   expect(code).toMatch(/^[A-Z]{6}$/);
   people.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
@@ -59,7 +60,7 @@ test('a full game with four phones, from the import to the final ranking', async
       if (game.selected !== null) expect([].concat(game.selected).every((x) => [].concat(votes[mine[k]]).includes(x))).toBe(true);
     }
 
-    for (const p of phones) if (await p.page.locator('[data-a=confirm]').count()) await p.page.locator('[data-a=confirm]').tap({ timeout: 3000 });
+    for (const p of phones) if (await p.page.locator('[data-a=confirm]').count()) await p.tap('[data-a=confirm]');
     await Promise.all(phones.map((p) => p.until((i) => R.game.i === i && R.game.phase === 'reveal', i)));
     const won = points(g, answer, votes); for (const [id, x] of Object.entries(won)) scores[id] += x;
     const end = (await phones[2].state()).game;
@@ -74,7 +75,7 @@ test('a full game with four phones, from the import to the final ranking', async
   for (const [k, p] of phones.entries()) {
     const list = await p.page.locator('#app ol li').allInnerTexts(); expect(list).toHaveLength(4);
     for (const [j, id] of ids.entries()) expect(list.find((x) => x.includes(names[j])).replace('\u2212', '-')).toMatch(new RegExp(`${scores[id]}$`));
-    await p.sees(winners.length > 1 ? 'winners' : scores[mine[k]] === best ? 'You win!' : 'The winner is');
+    await p.sees(winners.length > 1 ? `${['Two', 'Three', 'Four'][winners.length - 2]} winners` : scores[mine[k]] === best ? 'You win!' : 'The winner is');
     expect(p.errors).toEqual([]);
   }
 
@@ -82,6 +83,38 @@ test('a full game with four phones, from the import to the final ranking', async
   await phones[1].tap('[data-a=relobby]'); await phones[1].until(() => R.screen === 'lobby'); await phones[0].tap('[data-a=again]');
   await Promise.all(phones.map((p) => p.until(() => R.game?.i === 0)));
   const { film } = (await phones[1].state()).game; expect(films.has(`${film.title}|${film.year}`)).toBe(false);
+});
+
+test('a computer: drop the file, copy the link, change the size of the window; and the language', async ({ browser }) => {
+  const [player, other] = cast('i'), a = await phone(browser, 0, PC), { zip, fileName } = require('../fixtures/zip.js');
+  await a.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const drop = (name, bytes) => a.page.evaluate(([name, bytes]) => {
+    const d = new DataTransfer(), send = (type) => document.dispatchEvent(new DragEvent(type, { dataTransfer: d, bubbles: true, cancelable: true })); d.items.add(new File([new Uint8Array(bytes)], name));
+    send('dragover'); const over = !!document.querySelector('#drop.over'); send('drop'); return over;
+  }, [name, [...bytes]]);
+  await a.page.goto('/'); await expect(a.page.locator('html')).toHaveAttribute('lang', 'en');
+  await drop(fileName(player.name), zip(player)); await expect(a.page.locator('[data-a=create]')).toBeVisible();   // not an import page: nothing occurs
+  await a.tap('[data-a="lang:fr"]'); await expect(a.page.locator('[data-a=create]')).toHaveText('Créer une partie'); await expect(a.page.locator('html')).toHaveAttribute('lang', 'fr');
+  await a.page.reload(); await expect(a.page.locator('[data-a=create]')).toHaveText('Créer une partie');
+  await a.tap('[data-a="lang:en"]'); await expect(a.page.locator('[data-a=create]')).toHaveText('Create a game');
+  await a.tap('[data-a=create]'); expect(await drop('<img src=x onerror=alert(1)>.jpg', [1, 2])).toBe(true); await a.sees('This is not a Letterboxd export'); await expect(a.page.locator('#app img')).toHaveCount(0);
+  await drop('letterboxd.zip', [1, 2]); await a.sees('This is not a Letterboxd export');
+  await a.tap('[data-a=import]'); await drop(fileName(player.name), zip(player)); await a.sees('To play on your phone, log in there with this username.'); await a.tap('[data-a=saved]');
+  await a.until(() => R?.screen === 'lobby'); await a.tap('[data-a=share]'); await a.sees('Link copied. Send it to your friends');
+  const link = await a.page.evaluate(() => navigator.clipboard.readText()), { code } = await a.state(); expect(new URL(link).pathname).toBe(`/${code}`);
+
+  // The same player continues on a phone with the username only, in French. The computer and two friends are in the same room.
+  const friends = [await phone(browser, 1, FR), await phone(browser, 2)], people = [other, cast('i')[2]];
+  for (const [k, p] of friends.entries()) { await p.page.goto(link); await p.tap('[data-a=join]'); await p.importZip(people[k]); await p.until(() => R?.screen === 'lobby'); }
+  const mine = await phone(browser, 3, FR); await mine.page.goto(link); await mine.tap('[data-a=login]'); await mine.page.locator('#user').fill(player.name); await mine.tap('[data-a=dologin]'); await mine.until(() => R?.screen === 'lobby');
+  expect((await mine.state()).me).toBe((await a.state()).me);
+  await a.until(() => R.players.length === 3); await a.tap('[data-a=start]'); await friends[0].until(() => R.game?.phase === 'question');
+
+  // The window becomes narrow and wide again during a question: the same selection.
+  const p = friends[1]; await p.until(() => R.game); const select = await p.page.evaluate(() => mayVote()); if (select) await p.tap('[data-a^="pick:"], [data-a^="duo:"], [data-a^="rate:6"]');
+  const sel = (await p.state()).sel; await p.page.setViewportSize({ width: 1280, height: 700 }); await expect(p.page.locator('.pg')).toHaveCount(1); expect((await p.state()).sel).toEqual(sel);
+  await p.page.setViewportSize({ width: 390, height: 664 }); await expect(p.page.locator('.pg')).toHaveCount(0); expect((await p.state()).sel).toEqual(sel);
+  for (const q of [a, mine, ...friends]) expect(q.errors).toEqual([]);
 });
 
 test('a phone loses the network, comes back, and the game waits only for connected players', async ({ browser }) => {

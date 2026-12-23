@@ -4,6 +4,7 @@ const PAGE = 'letterboxd.com/settings/data/', LIMIT = 30;
 const CHROME = /Android.* Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|EdgA|OPR|; wv/.test(navigator.userAgent);
 const DATA = CHROME ? `intent://${PAGE}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent('https://' + PAGE)};end` : `https://${PAGE}`;
 const app = document.getElementById('app'), el = (id) => document.getElementById(id);
+const wide = matchMedia(el('wide').media);                          // a computer: the screens are in wide.js, and the limit is in app.blade.php
 const put = (id, x) => { const e = el(id); if (e && e.now !== x) { e.now = x; e.innerHTML = x; } };
 
 let ME = window.ACCOUNT;                                            // the player that this phone remembers, or null
@@ -15,8 +16,7 @@ const moods = {};                                                   // lobby: a 
 // ---------- the game: players have a place in the list L, and I am always 0
 const range0 = () => range(L.length), names = () => L.map((p) => p.name), n = () => L.length, headOf = (i) => L[i].head;
 const place = (id) => L.findIndex((p) => p.id === id);
-const you = (i) => i === 0 ? 'you' : L[i].name;
-const You = (i) => i === 0 ? 'You' : L[i].name;
+const you = (i) => i === 0 ? _('you') : L[i].name;
 const isHost = () => R.host === R.me;
 const mayVote = () => G.type !== 5 || !G.pair.includes(0);
 const present = () => range0().filter((i) => !G.absent.includes(i));
@@ -126,47 +126,52 @@ addEventListener('popstate', (e) => {
 const myHead = () => ME ? [...ME.name].reduce((s, c) => s + c.charCodeAt(0), 0) % 8 : 0;   // the app does not save a character: the name gives one
 const logo = () => `<h1 aria-label="Who rated this?" style="margin:4px -4px 0;position:relative">${fit('WHO', 200, 5, 210)}${fit('RATED', 200, 8, 300, 'margin:3px 0 0 26px')}${fit('THIS?', 200, 11, 262, 'margin:3px 0 0 104px')}</h1>`;
 const between = (a, b) => `<div style="display:flex;justify-content:space-between;align-items:center">${a}${b}</div>`;
-const steps = [['Open Letterboxd', t('Log in there if it asks you.', 16, 500, 3) + `<div style="margin-top:8px">${small('Open the data page', DATA)}</div>` + t('Does the Letterboxd app open? It has no export. Copy the link and paste it in your browser.', 16, 500, 12) + `<div id="copy" style="margin-top:8px">${small('Copy the link', 'copy')}</div>`], ['Tap &quot;Export your data&quot;', t('Your phone saves a ZIP file. Do not open it.', 16, 500, 3)], ['Come back and select the ZIP', t('On iPhone, look in Files, then Downloads. On Android, look in Downloads.', 16, 500, 3)]];
+const steps = [[_('Open Letterboxd'), t(_('Log in there if it asks you.'), 16, 500, 3) + `<div style="margin-top:8px">${small(_('Open the data page'), DATA)}</div>` + t(_('Does the Letterboxd app open? It has no export. Copy the link and paste it in your browser.'), 16, 500, 12) + `<div id="copy" style="margin-top:8px">${small(_('Copy the link'), 'copy')}</div>`], [_('Tap &quot;Export your data&quot;'), t(_('Your phone saves a ZIP file. Do not open it.'), 16, 500, 3)], [_('Come back and select the ZIP'), t(_('On iPhone, look in Files, then Downloads. On Android, look in Downloads.'), 16, 500, 3)]];
 const section = (a, b, c) => `<div style="border-top:2px solid #000;padding:14px 0 16px">${h(a, 21, 0, 'h2')}${t(b, 16, 500, 3)}<div style="margin-top:10px">${c}</div></div>`;
-const meTop = () => `${back('Home', 'home')}<div style="display:flex;align-items:center;gap:10px;margin-top:4px"><span style="flex:none">${face(myHead(), 'calm', 96)}</span><h1 aria-label="${ME.name}" style="margin:0">${fit(ME.name.toUpperCase(), 60, 7, 256)}</h1></div>`;
-const number = (x, l, k) => `<div><div style="height:58px;display:flex;align-items:flex-end">${tile(String(x), 52, k)}</div>${t(l, 18, 700, 4)}</div>`;
-const plural = (k, x) => `${k} ${x}${k === 1 ? '' : 's'}`;
+const meTop = () => `${back(_('Home'), 'home')}<div style="display:flex;align-items:center;gap:10px;margin-top:4px"><span style="flex:none">${face(myHead(), 'calm', 96)}</span><h1 aria-label="${ME.name}" style="margin:0">${fit(ME.name.toUpperCase(), 60, 7, 256)}</h1></div>`;
+const number = (x, l, k) => `<div><div style="height:58px;display:flex;align-items:flex-end">${digits(x, 52, k, 170)}</div>${t(l, 18, 700, 4)}</div>`;
+const counts = () => `${plural(ME.films, 'film')}, ${plural(ME.ratings, 'rating')}, ${_(+ME.rewatches === 1 ? '{0} rewatch' : '{0} rewatches', ME.rewatches)}`;
+const plural = (k, x) => _(`{0} ${x}${(FRENCH ? k < 2 : k === 1) ? '' : 's'}`, num(k));   // in French, 0 and 1.5 are singular
 function feedLine() {
-  if (S.feed) return S.feed;
-  if (!ME.feedAt) return 'No update until now.';
-  const d = new Date(ME.feedAt), day = d.toDateString() === new Date().toDateString() ? 'today' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
-  return `Last update: ${day}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. ${plural(ME.added, 'film')} added.`;
+  if (S.feed) return _(S.feed);
+  if (!ME.feedAt) return _('No update until now.');
+  const d = new Date(ME.feedAt), day = d.toDateString() === new Date().toDateString() ? _('today') : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
+  return _('Last update: {0}, {1}. {2} added.', day, d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }), plural(ME.added, 'film'));
 }
 function whatToDo(f) {
   const few = f.has.ratings && Import.MINIMUM - f.counts.ratings;
-  return (few > 0 ? `Rate ${few} more film${few === 1 ? '' : 's'} on Letterboxd. Then export` : 'Export') + ' your data again and select the new ZIP file.';
+  return few > 0 ? _('Rate {0} on Letterboxd. Then export your data again and select the new ZIP file.', _(few === 1 ? '{0} more film' : '{0} more films', few)) : _('Export your data again and select the new ZIP file.');
+}
+const enough = (c) => _(c.ratings > Import.MINIMUM ? 'Your file is complete and you have more than 20 rated films.' : 'Your file is complete and you have 20 rated films.');
+function complete({ counts: c, has }) {                              // what an incomplete file has, and what is missing
+  const no = _('not in the file');
+  return check(_('Watched films'), has.watched ? c.films : no, has.watched) + check(_('Ratings'), !has.ratings ? no : c.ratings < Import.MINIMUM ? _('{0} of {1}', c.ratings, Import.MINIMUM) : c.ratings, has.ratings && c.ratings >= Import.MINIMUM) + check(_('Diary'), has.diary ? _(c.entries === 1 ? '{0} entry' : '{0} entries', c.entries) : no, has.diary) + check(_('Hearts'), c.hearts);
 }
 
 const SCREENS = {
-  home: () => `<svg aria-hidden="true" viewBox="-195 -430 390 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><path d="${RAYS}" fill="#fbcf45"/></svg><div class="shrink" style="position:relative">${logo()}${crowd()}</div>`
-    + foot(big('Create a game', 'create'), `<div style="display:flex;gap:8px;align-items:flex-end;margin-top:4px"><div style="flex:1">${field('code', S.note || 'Room code', S.code, '6 letters', 'text-transform:uppercase;letter-spacing:2px')}</div><div style="width:112px" class="join">${small('Join', 'join', true)}</div></div>`,
-      between(ME ? `<div style="width:236px">${small(`${face(myHead(), 'win', 42, 'margin-right:10px')}My profile`, 'profile')}</div>` : `<div style="width:236px">${small('I played before', 'login')}</div>`, link('Credits', 'credits'))),
-  login: () => back('Back', 'home') + h('Welcome back', 34, 10) + t('You already imported your films on another phone. Your Letterboxd username is sufficient.', 18, 500, 12) + `<div style="margin-top:26px">${field('user', 'Letterboxd username', esc(S.typed || ''), '')}</div>`
-    + `<div style="display:flow-root;height:126px">${S.typed ? box(h('No player has this name', 22, 0, 'h2') + t('Check the spelling. If you never imported your films, do that first.', 17, 500, 6), 18) : ''}</div>` + (S.typed ? one(6, 'huh', 170, 24, 8) : one(7, 'wink', 170, 24, -7)) + foot(big('Log in', 'dologin'), small('I am new: import my films', 'import')),
-  import: () => back('Back', S.after === 'profile' ? 'profile' : 'home') + h('Get your films from Letterboxd', 32, 4) + t('You do this one time only.', 18, 500, 8) + `<ol style="list-style:none;margin:0;padding:0">${steps.map(([a, b], i) => `<li style="display:grid;grid-template-columns:52px 1fr;gap:12px;margin-top:18px"><span aria-hidden="true">${tile(String(i + 1), 54, i + 4)}</span><div>${h(a, 21, 0, 'h2')}${b}</div></li>`).join('')}</ol>` + box(t('Only your username, film titles, years, ratings, rewatches and hearts leave your phone.', 16), 22, 1) + foot(big('Select my ZIP file', 'select')),
-  reading: () => h('Reading your file', 34, 40) + t(esc(S.fileName), 17, 500, 8, 'overflow-wrap:anywhere') + `<div role="progressbar" aria-label="Reading the file" style="height:44px;background:#fff;margin-top:24px;clip-path:${CUTS[0]}"><div id="bar" style="width:0;height:44px;background:#000;clip-path:${CUTS[2]}"></div></div><div id="rows"></div>` + `<div aria-hidden="true" class="shrink" style="display:flex;justify-content:center;margin-top:44px">${live(5, 150, 1)}</div>` + foot(small('Cancel', 'import'), note('Keep this page open.')),
-  summary: () => t('This file belongs to', 18, 500, 26) + lett(S.file.name.toUpperCase(), 90, 7, 8, 'h1') + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:26px 14px;margin-top:34px">${number(S.file.counts.films, 'films', 3)}${number(S.file.counts.ratings, 'ratings', 5)}${number(S.file.counts.rewatches, 'rewatches', 9)}${number(S.file.counts.hearts, 'hearts', 12)}</div>` + box(h('You are ready to play', 22, 0, 'h2') + t(`Your file is complete and you have ${S.file.counts.ratings > Import.MINIMUM ? 'more than 20' : '20'} rated films.`, 17, 500, 6), 36) + foot(big('Yes, save my films', 'saved'), small('Select a different file', 'import')),
-  invalid: () => back('Back', 'import') + h('This is not a Letterboxd export', 34, 10) + t(`You selected <b>${esc(S.fileName)}</b>. It has no film list in it.`, 18, 500, 12, 'overflow-wrap:anywhere') + box(h('What to do', 22, 0, 'h2') + t('Select the ZIP file whose name starts with &quot;letterboxd&quot;. If your phone opened the ZIP and made a folder, export the file again.', 17, 500, 6), 24) + one(2, 'lose', 170, 34, 7) + foot(big('Select a different file', 'select'), small('Export again on Letterboxd', DATA)),
-  incomplete: () => { const { counts: c, has } = S.file, no = 'not in the file';
-    return back('Back', 'import') + h('Something is missing', 34, 10) + t('You cannot play with this file yet.', 18, 500, 10) + list(check('Watched films', has.watched ? c.films : no, has.watched) + check('Ratings', !has.ratings ? no : c.ratings < Import.MINIMUM ? `${c.ratings} of ${Import.MINIMUM}` : c.ratings, has.ratings && c.ratings >= Import.MINIMUM) + check('Diary', has.diary ? plural(c.entries, 'entr').replace(/entrs?$/, c.entries === 1 ? 'entry' : 'entries') : no, has.diary) + check('Hearts', c.hearts), 22) + box(h('What to do', 22, 0, 'h2') + t(whatToDo(S.file), 17, 500, 6), 26) + foot(big('Select a new ZIP file', 'select'), small('Open Letterboxd', DATA)); },
-  profile: () => meTop() + (ME.ready ? t(`${plural(ME.films, 'film')}, ${plural(ME.ratings, 'rating')}, ${plural(+ME.rewatches, 'rewatch').replace('rewatchs', 'rewatches')}`, 18, 700, 14) + `<div style="margin:16px 0">${small('Open my library', 'library', true)}</div>`
-    + section('Add my recent films', `Reads the last entries of your public Letterboxd diary.<br><b id="feed">${feedLine()}</b>`, small('Update', 'update')) + section('Import a new ZIP', 'For all other changes, such as new ratings of old films.', small('Select a ZIP file', 'reimport')) + deleteMine('This removes all your films from the server.')
-    : t('No films yet', 18, 700, 14) + box(h('Import your films first', 24, 0, 'h2') + t('You need one complete ZIP file from Letterboxd before you can play. After that, you can add recent films here with one tap.', 17, 500, 6), 22) + '<div style="height:26px"></div>' + deleteMine('This removes your username from the server.') + foot(big('Import my films', 'reimport'))),
-  delete: () => back('Profile', 'profile') + h('Delete all your data?', 36, 14) + list(check('Your films', 'deleted', false) + check('Your ratings and hearts', 'deleted', false) + check('Your username', 'deleted', false), 22) + t('You cannot undo this. To play again, you must import your ZIP file again. Your Letterboxd account does not change.', 18, 500, 20) + one(myHead(), 'lose', 150, 30, -6) + foot(big('Keep my data', 'profile'), small('Delete everything', 'wipe')),
-  library: () => back('Profile', 'profile') + h('My library', 36, 2) + t(`${plural(S.films.length, 'film')}. Only you can see this list.`, 17, 500, 6) + `<div style="display:flex;gap:18px;margin:12px 0 10px;font-size:16px;font-weight:500"><span style="display:flex;gap:6px;align-items:center">${HEART} heart</span><span style="display:flex;gap:6px;align-items:center">${AGAIN} watched again</span></div><ul class="${S.films.length > 300 ? 'long' : ''}" style="list-style:none;margin:0;padding:0">${S.films.map(([a, y, r, ag, he]) => `<li style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;min-height:54px;padding:5px 0;border-top:2px solid #000"><div style="font-size:18px;font-weight:700;line-height:1.08;letter-spacing:-.2px;overflow-wrap:anywhere">${esc(a)} <span style="font-weight:500">${y ?? ''}</span></div><div style="display:flex;align-items:center;gap:7px;font-size:16px;font-weight:500">${r ? stars(r / 2, 16) : 'Not rated'}<span style="width:19px;display:flex">${he ? HEART : ''}</span><span style="width:19px;display:flex">${ag ? AGAIN : ''}</span></div></li>`).join('')}</ul>`,
-  closed: () => back('Profile', 'profile') + lett('CLOSED', 110, 9, 26, 'h1') + h('Your library shows the answers', 30, 28, 'h2') + t('You are in a game now. The library opens again when the game ends.', 18, 500, 12) + one(4, 'shout', 190, 44, 6) + foot(big('Back to the game', 'togame')),
-  credits: () => back('Home', 'home') + h('Credits', 36, 4) + `<div style="background:#0d253f;margin-top:22px;padding:28px 0;display:flex;justify-content:center;clip-path:${CUTS[0]}"><svg role="img" aria-label="TMDB, The Movie Database" width="190" height="190" viewBox="0 0 24 24"><path d="${TMDB}" fill="#01b4e4"/></svg></div>` + t('This product uses the TMDB API but is not endorsed or certified by TMDB.', 21, 700, 22) + t('The film posters come from TMDB.', 18, 500, 12) + t('The film lists come from the Letterboxd file of each player.', 18, 500, 12),
+  home: () => `<svg aria-hidden="true" viewBox="-195 -430 390 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><path d="${RAYS}" fill="#fbcf45"/></svg>${languages()}<div class="shrink" style="position:relative">${logo()}${crowd()}</div>`
+    + foot(big(_('Create a game'), 'create'), `<div style="display:flex;gap:8px;align-items:flex-end;margin-top:4px"><div style="flex:1">${field('code', _(S.note || 'Room code'), S.code, _('6 letters'), 'text-transform:uppercase;letter-spacing:2px')}</div><div style="width:112px" class="join">${small(_('Join'), 'join', true)}</div></div>`,
+      between(ME ? `<div style="width:236px">${small(`${face(myHead(), 'win', 42, 'margin-right:10px')}${_('My profile')}`, 'profile')}</div>` : `<div style="width:236px">${small(_('I played before'), 'login')}</div>`, link(_('Credits'), 'credits'))),
+  login: () => back(_('Back'), 'home') + h(_('Welcome back'), 34, 10) + t(_('You already imported your films on another phone. Your Letterboxd username is sufficient.'), 18, 500, 12) + `<div style="margin-top:26px">${field('user', _('Letterboxd username'), esc(S.typed || ''), '')}</div>`
+    + `<div style="display:flow-root;height:126px">${S.typed ? box(h(_('No player has this name'), 22, 0, 'h2') + t(_('Check the spelling. If you never imported your films, do that first.'), 17, 500, 6), 18) : ''}</div>` + (S.typed ? one(6, 'huh', 170, 24, 8) : one(7, 'wink', 170, 24, -7)) + foot(big(_('Log in'), 'dologin'), small(_('I am new: import my films'), 'import')),
+  import: () => back(_('Back'), S.after === 'profile' ? 'profile' : 'home') + h(_('Get your films from Letterboxd'), 32, 4) + t(_('You do this one time only.'), 18, 500, 8) + `<ol style="list-style:none;margin:0;padding:0">${steps.map(([a, b], i) => `<li style="display:grid;grid-template-columns:52px 1fr;gap:12px;margin-top:18px"><span aria-hidden="true">${tile(String(i + 1), 54, i + 4)}</span><div>${h(a, 21, 0, 'h2')}${b}</div></li>`).join('')}</ol>` + box(t(_('Only your username, film titles, years, ratings, rewatches and hearts leave your phone.'), 16), 22, 1) + foot(big(_('Select my ZIP file'), 'select')),
+  reading: () => h(_('Reading your file'), 34, 40) + t(esc(S.fileName), 17, 500, 8, 'overflow-wrap:anywhere') + `<div role="progressbar" aria-label="${_('Reading your file')}" style="height:44px;background:#fff;margin-top:24px;clip-path:${CUTS[0]}"><div id="bar" style="width:0;height:44px;background:#000;clip-path:${CUTS[2]}"></div></div><div id="rows"></div>` + `<div aria-hidden="true" class="shrink" style="display:flex;justify-content:center;margin-top:44px">${live(5, 150, 1)}</div>` + foot(small(_('Cancel'), 'import'), note(_('Keep this page open.'))),
+  summary: () => t(_('This file belongs to'), 18, 500, 26) + lett(S.file.name.toUpperCase(), 90, 7, 8, 'h1') + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:26px 14px;margin-top:34px">${number(S.file.counts.films, _('films'), 3)}${number(S.file.counts.ratings, _('ratings'), 5)}${number(S.file.counts.rewatches, _('rewatches'), 9)}${number(S.file.counts.hearts, _('hearts'), 12)}</div>` + box(h(_('You are ready to play'), 22, 0, 'h2') + t(enough(S.file.counts), 17, 500, 6), 36) + foot(big(_('Yes, save my films'), 'saved'), small(_('Select a different file'), 'import')),
+  invalid: () => back(_('Back'), 'import') + h(_('This is not a Letterboxd export'), 34, 10) + t(_('You selected {0}. It has no film list in it.', `<b>${esc(S.fileName)}</b>`), 18, 500, 12, 'overflow-wrap:anywhere') + box(h(_('What to do'), 22, 0, 'h2') + t(_('Select the ZIP file whose name starts with &quot;letterboxd&quot;. If your phone opened the ZIP and made a folder, export the file again.'), 17, 500, 6), 24) + one(2, 'lose', 170, 34, 7) + foot(big(_('Select a different file'), 'select'), small(_('Export again on Letterboxd'), DATA)),
+  incomplete: () => back(_('Back'), 'import') + h(_('Something is missing'), 34, 10) + t(_('You cannot play with this file yet.'), 18, 500, 10) + list(complete(S.file), 22) + box(h(_('What to do'), 22, 0, 'h2') + t(whatToDo(S.file), 17, 500, 6), 26) + foot(big(_('Select a new ZIP file'), 'select'), small(_('Open Letterboxd#button'), DATA)),
+  profile: () => meTop() + (ME.ready ? t(counts(), 18, 700, 14) + `<div style="margin:16px 0">${small(_('Open my library'), 'library', true)}</div>`
+    + section(_('Add my recent films'), `${_('Reads the last entries of your public Letterboxd diary.')}<br><b id="feed">${feedLine()}</b>`, small(_('Update'), 'update')) + section(_('Import a new ZIP'), _('For all other changes, such as new ratings of old films.'), small(_('Select a ZIP file'), 'reimport')) + deleteMine(_('This removes all your films from the server.'))
+    : t(_('No films yet'), 18, 700, 14) + box(h(_('Import your films first'), 24, 0, 'h2') + t(_('You need one complete ZIP file from Letterboxd before you can play. After that, you can add recent films here with one tap.'), 17, 500, 6), 22) + '<div style="height:26px"></div>' + deleteMine(_('This removes your username from the server.')) + foot(big(_('Import my films'), 'reimport'))),
+  delete: () => back(_('Profile'), 'profile') + h(_('Delete all your data?'), 36, 14) + list(check(_('Your films'), _('deleted'), false) + check(_('Your ratings and hearts'), _('deleted'), false) + check(_('Your username'), _('deleted'), false), 22) + t(_('You cannot undo this. To play again, you must import your ZIP file again. Your Letterboxd account does not change.'), 18, 500, 20) + one(myHead(), 'lose', 150, 30, -6) + foot(big(_('Keep my data'), 'profile'), small(_('Delete everything'), 'wipe')),
+  library: () => back(_('Profile'), 'profile') + h(_('My library'), 36, 2) + t(_('{0}. Only you can see this list.', plural(S.films.length, 'film')), 17, 500, 6) + `<div style="display:flex;gap:18px;margin:12px 0 10px;font-size:16px;font-weight:500"><span style="display:flex;gap:6px;align-items:center">${HEART} ${_('heart')}</span><span style="display:flex;gap:6px;align-items:center">${AGAIN} ${_('watched again')}</span></div><ul class="${S.films.length > 300 ? 'long' : ''}" style="list-style:none;margin:0;padding:0">${S.films.map(([a, y, r, ag, he]) => `<li style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;min-height:54px;padding:5px 0;border-top:2px solid #000"><div style="font-size:18px;font-weight:700;line-height:1.08;letter-spacing:-.2px;overflow-wrap:anywhere">${esc(a)} <span style="font-weight:500">${y ?? ''}</span></div><div style="display:flex;align-items:center;gap:7px;font-size:16px;font-weight:500">${r ? stars(r / 2, 16) : _('Not rated')}<span style="width:19px;display:flex">${he ? HEART : ''}</span><span style="width:19px;display:flex">${ag ? AGAIN : ''}</span></div></li>`).join('')}</ul>`,
+  closed: () => back(_('Profile'), 'profile') + lett(_('CLOSED'), 110, 9, 26, 'h1') + h(_('Your library shows the answers'), 30, 28, 'h2') + t(_('You are in a game now. The library opens again when the game ends.'), 18, 500, 12) + one(4, 'shout', 190, 44, 6) + foot(big(_('Back to the game'), 'togame')),
+  credits: () => back(_('Home'), 'home') + h(_('Credits'), 36, 4) + `<div style="background:#0d253f;margin-top:22px;padding:28px 0;display:flex;justify-content:center;clip-path:${CUTS[0]}"><svg role="img" aria-label="TMDB, The Movie Database" width="190" height="190" viewBox="0 0 24 24"><path d="${TMDB}" fill="#01b4e4"/></svg></div>` + t('This product uses the TMDB API but is not endorsed or certified by TMDB.', 21, 700, 22) + t(_('The film posters come from TMDB.'), 18, 500, 12) + t(_('The film lists come from the Letterboxd file of each player.'), 18, 500, 12),
   room: () => ({ lobby, started, end, game: () => G.phase === 'question' ? question() : revealed() })[R.screen](),
 };
-const deleteMine = (x) => section('Delete my data', ME.playing ? 'You can do this when your game has ended.' : x, small('Delete my data', 'delete').replace('<button', `<button ${ME.playing ? 'disabled style="opacity:.45"' : ''}`));
+const deleteMine = (x) => section(_('Delete my data'), ME.playing ? _('You can do this when your game has ended.') : x, small(_('Delete my data#button'), 'delete').replace('<button', `<button ${ME.playing ? 'disabled style="opacity:.45"' : ''}`));
 
 // ---------- lobby
-const started = () => t('Room code', 17, 700) + lett(R.code, 110, 6, 5, 'h1') + h('The game started without you', 34, 28) + t('You can play in the next game. Keep this page open: you come into the lobby automatically.', 18, 500, 12) + box(between(`<div>${h(`Question ${R.i + 1} of ${R.total}`, 24, 0, 'h2')}${t(`${n()} players`, 17, 500, 4)}</div>`, `<span style="display:flex${n() > 5 ? ';flex-wrap:wrap;justify-content:flex-end;width:152px' : ''}">${range0().map((i) => face(headOf(i), 'calm', n() > 5 ? 40 : 46, 'margin-right:-3px')).join('')}</span>`), 28) + foot(small('Leave the room', 'leave'));
+const started = () => t(_('Room code'), 17, 700) + lett(R.code, 110, 6, 5, 'h1') + h(_('The game started without you'), 34, 28) + t(_('You can play in the next game. Keep this page open: you come into the lobby automatically.'), 18, 500, 12) + box(between(`<div>${h(_('Question {0} of {1}', R.i + 1, R.total), 24, 0, 'h2')}${t(plural(n(), 'player'), 17, 500, 4)}</div>`, `<span style="display:flex${n() > 5 ? ';flex-wrap:wrap;justify-content:flex-end;width:152px' : ''}">${range0().map((i) => face(headOf(i), 'calm', n() > 5 ? 40 : 46, 'margin-right:-3px')).join('')}</span>`), 28) + foot(small(_('Leave the room'), 'leave'));
 const freeHeads = () => range(8).filter((k) => !L.slice(1).some((p) => p.head === k));
 function moodOf(p) {                                                // all six expressions are used; a new character gets a new one
   if (moods[p.id]?.head !== p.head) {
@@ -175,92 +180,114 @@ function moodOf(p) {                                                // all six e
   }
   return moods[p.id].mood;
 }
+function blocked() {                                                 // why the host cannot start
+  const late = range0().filter((i) => L[i].notReady);
+  if (n() < 3) return [n() === 1 ? _('Two more players are necessary') : _('One more player is necessary'), _('The minimum is 3 players. Share the code or the link.')];
+  if (late.length) return [late.length === 1 ? _('1 player is not ready') : _('{0} players are not ready', late.length), late.length > 2 ? _('They must import a complete file.') : late.length === 2 ? _('{0} and {1} must import a complete file.', ...late.map(you)) : _('{0} must import a complete file.', you(late[0]))];
+  if (!(R.possible ?? R.count)) return [_('No question is possible'), _('The players have no film in common.')];
+}
+function start() {
+  const max = R.possible ?? R.count;
+  if (R.starting || S.starting) return big(_('Starting...'), 'none').replace('<button', '<button disabled');
+  return big(max < R.count ? _('Start with {0}', plural(max, 'question')) : _('Start the game'), 'start') + (max < R.count ? note(_('Your films are sufficient for {0} only.', plural(max, 'question'))) : '');
+}
 function lobby() {
-  const late = range0().filter((i) => L[i].notReady), host = isHost(), many = freeHeads().length > 1, max = R.possible ?? R.count;
+  const host = isHost(), many = freeHeads().length > 1, no = blocked();
   const side = (a, lab, d) => many ? `<button type="button" class="side" data-a="${a}" aria-label="${lab}" style="clip-path:${a === 'prev' ? 'polygon(6% 0,100% 5%,94% 100%,0 93%)' : 'polygon(0 6%,95% 0,100% 94%,5% 100%)'}"><svg aria-hidden="true" width="24" height="28" viewBox="0 0 24 28"><path d="${d}" fill="#fff"/></svg></button>` : '';
-  const strip1 = `<div class="soft" style="margin-top:9px;height:78px;background:#fff;clip-path:polygon(0 3%,99.5% 0,100% 96%,.7% 100%);display:flex;align-items:center;gap:6px;padding:0 12px 0 10px">${side('prev', 'Previous character', 'M17 1 2 15 19 27 16 14Z')}<span role="img" aria-label="${COLOR[headOf(0)]} character" style="flex:none;width:70px">${face(headOf(0), moodOf(L[0]), 70)}</span>${side('next', 'Next character', 'M6 2 22 13 5 27 9 14Z')}<div style="min-width:0;padding-left:6px"><div style="font-weight:700;font-size:18px;letter-spacing:-.4px;line-height:1.05">${br(L[0].name)}</div><div style="font-size:16px;font-weight:500;line-height:1.1;margin-top:3px">${host ? 'you, host' : 'you'}${many ? '' : '. All 8 characters are in use.'}</div></div></div>`;
-  const radios = `<fieldset class="soft" style="border:0;margin:12px 0 0;padding:0"><legend style="font-size:18px;font-weight:700;padding:0;margin-bottom:6px">Number of questions</legend><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${[10, 15, 20].map((x, k) => `<label class="num${x === R.count ? ' on' : ''}" style="clip-path:${CUTS[k]}"><input type="radio" name="n" value="${x}" ${x === R.count ? 'checked' : ''}>${x}</label>`).join('')}</div></fieldset>`;
-  const say = (a, b) => box(h(a, 21, 0, 'h2') + t(b, 16, 500, 3), 0, 0, '11px 14px 12px');
-  let slot;   // one place with a fixed height for the button or the reason why there is no button
-  if (!host) slot = box(t(`Waiting for <b>${R.hostName}</b> to start the game.`, 19), 0);
-  else if (n() < 3) slot = say(n() === 1 ? 'Two more players are necessary' : 'One more player is necessary', 'The minimum is 3 players. Share the code or the link.');
-  else if (late.length) slot = say(late.length === 1 ? '1 player is not ready' : `${late.length} players are not ready`, `${late.length > 2 ? 'They' : late.map((i) => you(i)).join(' and ')} must import a complete file.`);
-  else if (!max) slot = say('No question is possible', 'The players have no film in common.');
-  else if (R.starting || S.starting) slot = big('Starting...', 'none').replace('<button', '<button disabled');
-  else slot = big(max < R.count ? `Start with ${plural(max, 'question')}` : 'Start the game', 'start') + (max < R.count ? note(`Your films are sufficient for ${plural(max, 'question')} only.`) : '');
-  return t('Room code', 17, 700) + `<div class="shrink"><h1 aria-label="${R.code}" style="margin:5px -4px 0">${fit(R.code, 110, 6, 365)}</h1></div>` + `<div class="soft" style="margin-top:12px" id="share">${small(S.shared || 'Share the link', 'share')}</div>` + h(n() === 1 ? 'You are the first player' : `${n()} players are here`, 22, 18, 'h2') + strip1 + `<div class="rows">` + grid(range0().slice(1).map((i) => plain(i, L[i].name, headOf(i), L[i].notReady || (L[i].id === R.host ? 'host' : ''), moodOf(L[i]))).join(''), 6, 9, 'ul') + '</div>' + (host ? radios : t(`${R.count} questions`, 20, 700, 20)) + foot(`<div class="act lob">${slot}</div>`) + tail(small('Leave the room', 'leave'));
+  const strip1 = `<div class="soft" style="margin-top:9px;height:78px;background:#fff;clip-path:polygon(0 3%,99.5% 0,100% 96%,.7% 100%);display:flex;align-items:center;gap:6px;padding:0 12px 0 10px">${side('prev', _('Previous character'), 'M17 1 2 15 19 27 16 14Z')}<span role="img" aria-label="${_('{0} character', _(COLOR[headOf(0)]))}" style="flex:none;width:70px">${face(headOf(0), moodOf(L[0]), 70)}</span>${side('next', _('Next character'), 'M6 2 22 13 5 27 9 14Z')}<div style="min-width:0;padding-left:6px"><div style="font-weight:700;font-size:18px;letter-spacing:-.4px;line-height:1.05">${br(L[0].name)}</div><div style="font-size:16px;font-weight:500;line-height:1.1;margin-top:3px">${host ? _('you, host') : _('you')}${many ? '' : _('. All 8 characters are in use.')}</div></div></div>`;
+  const radios = `<fieldset class="soft" style="border:0;margin:12px 0 0;padding:0"><legend style="font-size:18px;font-weight:700;padding:0;margin-bottom:6px">${_('Number of questions')}</legend><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${[10, 15, 20].map((x, k) => `<label class="num${x === R.count ? ' on' : ''}" style="clip-path:${CUTS[k]}"><input type="radio" name="n" value="${x}" ${x === R.count ? 'checked' : ''}>${x}</label>`).join('')}</div></fieldset>`;
+  // one place with a fixed height for the button or the reason why there is no button
+  const slot = !host ? box(t(_('Waiting for {0} to start the game.', `<b>${R.hostName}</b>`), 19), 0) : no ? box(h(no[0], 21, 0, 'h2') + t(no[1], 16, 500, 3), 0, 0, '11px 14px 12px') : start();
+  return t(_('Room code'), 17, 700) + `<div class="shrink"><h1 aria-label="${R.code}" style="margin:5px -4px 0">${fit(R.code, 110, 6, 365)}</h1></div>` + `<div class="soft" style="margin-top:12px" id="share">${small(S.shared || _('Share the link'), 'share')}</div>` + h(n() === 1 ? _('You are the first player') : _('{0} players are here', n()), 22, 18, 'h2') + strip1 + `<div class="rows">` + grid(range0().slice(1).map((i) => plain(i, L[i].name, headOf(i), L[i].notReady ? _(L[i].notReady) : L[i].id === R.host ? _('host') : '', moodOf(L[i]))).join(''), 6, 9, 'ul') + '</div>' + (host ? radios : t(plural(R.count, 'question'), 20, 700, 20)) + foot(`<div class="act lob">${slot}</div>`) + tail(small(_('Leave the room'), 'leave'));
 }
 
 // ---------- question
 const clock = () => { const s = String(seconds()); return tiles(s, 84, 4).svg.replace('width:100%;height:auto', 'width:104px;height:74px').replace('<svg', '<svg preserveAspectRatio="xMinYMid"'); };
 const title = (x) => h(esc(x), x.length < 31 ? 28 : x.length < 50 ? 22 : 17);
 function ask2(a, b, after = '', w = 366) { return `<h2 aria-label="${a} ${b.toLowerCase()} ${after}" style="margin:18px 0 0;font-size:27px;line-height:1;font-weight:700;letter-spacing:-.4px">${a}<span style="display:block;margin:7px -4px 0">${fit(b, 72, 3, w)}</span>${after && `<span style="display:block;margin-top:7px">${after}</span>`}</h2>`; }
-const starWords = (v) => v === .5 ? 'HALF A STAR' : v === 1 ? '1 STAR' : `${v} STARS`;
-const pause = () => box(h('The game is paused', 21, 0, 'h2') + t('It continues when one more player is here.', 16, 500, 3), 0, 0, '11px 14px 12px');
+const starWords = (v) => v === .5 ? _('HALF A STAR') : plural(v, 'star').toUpperCase();
+const pause = () => box(h(_('The game is paused'), 21, 0, 'h2') + t(_('It continues when one more player is here.'), 16, 500, 3), 0, 0, '11px 14px 12px');
+const ratingMood = (r) => !r ? 'calm' : r < 4 ? 'lose' : r < 7 ? 'calm' : r < 10 ? 'win' : 'shout';
 function question() {
-  const f = G.film, P = names(), sel = G.sel, pos = `Question ${G.i + 1} of ${G.total}`, tm = `<div role="timer" aria-label="Seconds left" id="clock">${clock()}</div><div style="font-size:16px;font-weight:500;margin-top:3px">seconds left</div>`;
+  const f = G.film, P = names(), sel = G.sel, pos = _('Question {0} of {1}', G.i + 1, G.total), tm = `<div role="timer" aria-label="${_('seconds left')}" id="clock">${clock()}</div><div style="font-size:16px;font-weight:500;margin-top:3px">${_('seconds left')}</div>`;
   const top = f.img ? `<div style="display:flex;gap:16px">${poster(f, 196)}<div class="soft" style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:8px"><div>${tm}</div><div style="overflow-wrap:break-word">${title(f.t)}<div style="font-size:19px;font-weight:500;margin-top:6px">${f.y}</div></div><div style="font-size:16px;font-weight:500">${pos}</div></div></div>`
     : `<div class="soft" style="display:flex;justify-content:space-between;align-items:flex-start"><div>${tm}</div><div style="font-size:16px;font-weight:500">${pos}</div></div><div class="soft" style="background:#fff;margin-top:14px;padding:26px 20px 24px;clip-path:${CUTS[1]}">${h(esc(f.t), 40)}${t(f.y, 24, 500, 10)}</div>`;
   const big8 = n() > 6, ans = grid(range0().map((i) => strip(i, P[i], headOf(i), sel.includes(i), G.absent.includes(i), big8 ? 64 : 72, big8 ? 56 : 70)).join(''), big8 ? 7 : 9, big8 ? 8 : 14);
-  const text = { 1: () => ask2('Who gave this film', starWords(G.v) + '?'), 2: () => ask2('Who has watched', 'THIS FILM?'), 3: () => ask2('Who has watched this film', 'MORE THAN ONCE?'), 6: () => ask2('Who gave this film', 'A HEART?', '', 300) }[G.type];
+  const text = { 1: () => ask2(_('Who gave this film'), starWords(G.v) + _('?')), 2: () => ask2(_('Who has watched'), _('THIS FILM?')), 3: () => ask2(_('Who has watched this film'), _('MORE THAN ONCE?')), 6: () => ask2(_('Who gave this film'), _('A HEART?'), '', 300) }[G.type];
   let body;
   if (G.type === 4) {
-    const r = sel[0] || 0, me = G.who === 0, m = !r ? 'calm' : r < 4 ? 'lose' : r < 7 ? 'calm' : r < 10 ? 'win' : 'shout';
-    body = `<div style="display:flex;align-items:center;gap:10px"><span style="flex:none;width:92px;transform:rotate(-5deg)">${face(headOf(G.who), m, 92)}</span>${ask2('What rating did', me ? 'YOU' : P[G.who].toUpperCase(), 'give this film?', me ? 150 : 250)}</div>${rate(r)}`;
+    const r = sel[0] || 0, me = G.who === 0;
+    body = `<div style="display:flex;align-items:center;gap:10px"><span style="flex:none;width:92px;transform:rotate(-5deg)">${face(headOf(G.who), ratingMood(r), 92)}</span>${ask2(_(me ? 'What rating did#you' : 'What rating did'), me ? _('YOU#rating') : P[G.who].toUpperCase(), _('give this film?'), me && !FRENCH ? 150 : 250)}</div>${rate(r)}`;
   } else if (G.type === 5) {
     const [a, b] = G.pair[1] === 0 ? [0, G.pair[0]] : G.pair, still = !mayVote();
-    body = ask2(still ? `You and ${P[b]} disagree.` : 'They disagree on this film.', 'WHO LIKED IT MORE?') + `<div style="position:relative;width:358px;height:222px;margin:12px auto 0">${duo(0, a, you(a), headOf(a), sel[0] === a, still)}${duo(1, b, you(b), headOf(b), sel[0] === b, still)}</div>`;
+    body = ask2(still ? _('You and {0} disagree.', P[b]) : _('They disagree on this film.'), _('WHO LIKED IT MORE?')) + `<div style="position:relative;width:358px;height:222px;margin:12px auto 0">${duo(0, a, you(a), headOf(a), sel[0] === a, still)}${duo(1, b, you(b), headOf(b), sel[0] === b, still)}</div>`;
   } else body = text() + ans;
   if (G.conf || G.paused !== null) body = body.replace(/type="button"/g, 'type="button" disabled');   // the answers stay where they are
-  if (!mayVote()) return top + body + foot(G.paused !== null ? pause() : box(h('You do not vote on this one', 21, 0, 'h2') + `<p id="others" style="margin:4px 0 0;font-size:17px"></p>`, 0));
+  if (!mayVote()) return top + body + foot(G.paused !== null ? pause() : box(h(_('You do not vote on this one'), 21, 0, 'h2') + `<p id="others" style="margin:4px 0 0;font-size:17px"></p>`, 0));
   if (G.paused !== null) return top + body + foot(`<div class="act">${pause()}</div>`);
   if (G.conf) return top + body + foot('<div class="act" id="act"><div id="wait"></div></div>');
-  return top + body + foot(`<div class="act" id="act">${big(sel.length ? 'Confirm vote' : 'Confirm no vote', 'confirm')}${note('')}</div>`);
+  return top + body + foot(`<div class="act" id="act">${big(sel.length ? _('Confirm vote') : _('Confirm no vote'), 'confirm')}${note('')}</div>`);
 }
 
 // ---------- reveal
+const several = () => [1, 2, 3, 6].includes(G.type);                 // the answer is a list of players
+function voted(i, z) {                                              // what this player did. z = the sizes for the phone or for the computer
+  const v = G.votes[i], good = (y) => several() ? G.ans.includes(y) : y === G.ans, l = [].concat(v);
+  if (G.absent.includes(i)) return _('can come back at any time');
+  if (G.type === 5 && G.pair.includes(i)) return _('gave it {0}', plural(G.stars[i], 'star'));
+  if (v === null || v === undefined) return _('did not vote');
+  if (G.type === 4) return `${_('guessed')} <b style="margin:${z.guess}">${num(v)}</b>${stars(v, z.star)}`;
+  return `<span style="margin-right:${z.gap}px">${_('voted')}</span>${l.map((y) => mini(headOf(y), good(y), z.heads[l.length < 5 ? 0 : l.length < 6 ? 1 : 2], names()[y])).join('')}`;
+}
+function notesOf(i) {
+  const away = G.absent.includes(i);
+  return [i === 0 && 'you', away && 'absent', !away && G.unrated.includes(i) && 'watched, not rated', G.type === 4 && G.pts[i] > 0 && (G.votes[i] === G.ans ? 'exact' : 'nearest')].filter(Boolean).map((x) => _(x)).join(', ');
+}
+function told() {                                                   // the words of a result with a list of players
+  const c = G.ans.length, me = G.ans.includes(0), what = { 1: starWords(G.v).toLowerCase(), 6: _('a heart') }[G.type] || '';
+  if (!Object.values(G.votes).some((v) => v && v.some((x) => G.ans.includes(x)))) {
+    // after #: the French verb is different for he or she, you, they, and you with a friend
+    const have = c > 1 || me ? 'have' : 'has', who = c > 2 ? 'they' : c === 2 ? (me ? 'both' : 'they') : me ? 'you' : 'one';
+    const line = _(({ 2: `${have} watched this film.`, 3: `${have} watched it more than once.` }[G.type] || 'gave this film {0}.') + `#${who}`, what);
+    return { c, head: _('Nobody found it'), line: c > 2 ? `${plural(c, 'player')} ${line}` : line };
+  }
+  const head = { 1: c > 2 ? _('{0} players gave it {1}', c, what) : _('{0} came from', what.charAt(0).toUpperCase() + what.slice(1)), 2: c === 1 ? _('Only one player watched it') : _('{0} players watched it', c), 3: c > 2 ? _('{0} players watched it more than once', c) : _('Watched more than once by'), 6: c > 2 ? _('{0} players gave it a heart', c) : c === 2 ? _('The hearts came from') : _('The heart came from') };
+  return { c, found: true, head: head[G.type] };
+}
+const SMALL = { guess: '0 6px 0 5px', star: 15, gap: 3, heads: [31, 27, 19] };
 function row(k, x, oldAt, long) {
-  const i = x.i, P = names(), ans = G.ans, p = G.pts[i] || 0, v = G.votes[i], away = G.absent.includes(i), H = long ? 65 : 57, sort = [1, 2, 3, 6].includes(G.type);
-  const good = (y) => sort ? ans.includes(y) : y === ans;
-  let info;
-  if (away) info = 'can come back at any time';
-  else if (G.type === 5 && G.pair.includes(i)) info = `gave it ${plural(G.stars[i], 'star')}`;
-  else if (v === null || v === undefined) info = 'did not vote';
-  else if (G.type === 4) info = `guessed <b style="margin:0 6px 0 5px">${v}</b>${stars(v, 15)}`;
-  else { const l = [].concat(v); info = `<span style="margin-right:3px">voted</span>${l.map((y) => mini(headOf(y), good(y), l.length < 5 ? 31 : l.length < 6 ? 27 : 19, P[y])).join('')}`; }
-  const notes = [i === 0 && 'you', away && 'absent', !away && G.unrated.includes(i) && 'watched, not rated', G.type === 4 && p > 0 && (v === ans ? 'exact' : 'nearest')].filter(Boolean).join(', ');
-  const mark = sort && ans.includes(i), d = (oldAt - k) * (H + 2), size = P[i].length + notes.length > 27 ? 15 : 17;
+  const i = x.i, P = names(), p = G.pts[i] || 0, away = G.absent.includes(i), H = long ? 65 : 57, info = voted(i, SMALL), notes = notesOf(i);
+  const mark = several() && G.ans.includes(i), d = (oldAt - k) * (H + 2), size = P[i].length + notes.length > 27 ? 15 : 17;
   return `<li class="${d ? 'mv' : ''}" style="--d:${d}px;position:relative;z-index:${d > 0 ? 2 : 1};background:var(--answer);display:grid;grid-template-columns:46px minmax(0,1fr) auto 32px;gap:7px;align-items:center;height:${H}px;border-top:2px solid #000"><span>${away ? gone(44) : face(headOf(i), p > 0 ? 'win' : p < 0 ? 'lose' : 'calm', 46)}</span><div style="min-width:0"><div style="font-weight:700;font-size:${size}px;line-height:1.15;letter-spacing:-.3px;white-space:nowrap">${mark ? `<span style="background:#fff;padding:0 5px 1px;margin-left:-5px;clip-path:${CUTS[k % 4]}">${P[i]}</span>` : P[i]}${notes && ` <span style="font-weight:500;font-size:${size - 1}px">(${notes})</span>`}</div><div style="display:flex;align-items:center;font-size:15px;font-weight:500;height:29px;letter-spacing:-.2px;white-space:nowrap">${info}</div></div><div style="display:flex;justify-content:flex-end">${chip(p, k)}</div><div style="text-align:right;font-weight:700;font-size:21px;line-height:1.1">${minus(x.total)}${arrow(oldAt - k)}</div></li>`;
 }
 function revealed() {
-  const f = G.film, P = names(), ans = G.ans, up = (i) => P[i].toUpperCase(), nameOr = (i) => i === 0 ? 'YOU' : up(i);
+  const f = G.film, P = names(), ans = G.ans, up = (i) => P[i].toUpperCase(), nameOr = (i) => i === 0 ? _('YOU') : up(i);
   const headTop = (x, right, w = 136) => `<div style="display:flex;gap:14px">${poster(f, w)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:6px">${h(x, 27)}${right}<div style="font-size:${f.t.length > 50 ? 13 : 15}px;font-weight:500;line-height:1.1">${esc(f.t)}${f.y && `, ${f.y}`}</div></div></div>`;
   const two = (l, m, w = 112) => `<div aria-hidden="true" class="shrink" style="display:flex;margin-left:-8px">${l.map((i, k) => `<span style="margin-left:${k ? -6 : 0}px;transform:rotate(${k % 2 ? 6 : -7}deg)">${face(i, m, w)}</span>`).join('')}</div>`;
-  const what = { 1: starWords(G.v).toLowerCase(), 6: 'a heart' }[G.type] || '';
   let top;
-  if (G.type === 4) top = headTop(`${You(G.who)} gave it ${ans}`, `<div aria-hidden="true" class="shrink" style="transform:rotate(-5deg);width:120px">${face(headOf(G.who), 'win', 120)}</div>`) + `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">${fit(String(ans), 68, 4, 104)}${stars(ans, 44)}</div>`;
-  else if (G.type === 5) top = headTop(`${You(ans)} liked it more`, `<div style="display:flex;margin-left:-6px">${[ans, G.pair.find((p) => p !== ans)].map((i, k) => `<div style="flex:1;text-align:center"><div class="shrink">${face(headOf(i), k ? 'lose' : 'win', 96, 'margin:0 auto')}</div><div style="margin-top:6px">${stars(G.stars[i], 19)}</div></div>`).join('')}</div>`) + lett(nameOr(ans), 70, 12, 10, 'h2');
+  if (G.type === 4) top = headTop(_(G.who ? '{0} gave it {1}' : 'You gave it {1}', P[G.who], num(ans)), `<div aria-hidden="true" class="shrink" style="transform:rotate(-5deg);width:120px">${face(headOf(G.who), 'win', 120)}</div>`) + `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">${fit(num(ans), 68, 4, 104)}${stars(ans, 44)}</div>`;
+  else if (G.type === 5) top = headTop(_(ans ? '{0} liked it more' : 'You liked it more', P[ans]), `<div style="display:flex;margin-left:-6px">${[ans, G.pair.find((p) => p !== ans)].map((i, k) => `<div style="flex:1;text-align:center"><div class="shrink">${face(headOf(i), k ? 'lose' : 'win', 96, 'margin:0 auto')}</div><div style="margin-top:6px">${stars(G.stars[i], 19)}</div></div>`).join('')}</div>`) + lett(nameOr(ans), 70, 12, 10, 'h2');
   else {
-    const found = Object.values(G.votes).some((v) => v && v.some((x) => ans.includes(x))), c = ans.length;
-    const line = { 1: `gave this film ${what}.`, 2: c > 1 ? 'have watched this film.' : 'has watched this film.', 3: c > 1 ? 'have watched it more than once.' : 'has watched it more than once.', 6: 'gave this film a heart.' }[G.type];
-    const shown = c === 1 ? lett(nameOr(ans[0]), 70, 6, 10, 'h2') : c === 2 ? `<h2 aria-label="${P[ans[0]]} and ${P[ans[1]]}" style="margin:10px -4px 0;display:flex;flex-wrap:wrap;gap:4px;align-items:center">${fit(nameOr(ans[0]), 58, 6, 240)}${fit(nameOr(ans[1]), 58, 12, 270, 'margin-left:auto')}</h2>` : '';
-    if (!found) top = headTop('Nobody found it', two([headOf(0), headOf(2)], 'lose')) + shown + t(c > 2 ? `${c} players ${line}` : line.replace('has', c === 1 && ans[0] === 0 ? 'have' : 'has'), 19, 700, 6);
-    else top = headTop({ 1: c > 2 ? `${c} players gave it ${what}` : `${starWords(G.v)[0]}${what.slice(1)} came from`, 2: `${c === 1 ? 'Only one player' : `${c} players`} watched it`, 3: c > 2 ? `${c} players watched it more than once` : 'Watched more than once by', 6: c > 2 ? `${c} players gave it a heart` : c === 2 ? 'The hearts came from' : 'The heart came from' }[G.type],
+    const { c, found, head, line } = told();
+    const shown = c === 1 ? lett(nameOr(ans[0]), 70, 6, 10, 'h2') : c === 2 ? `<h2 aria-label="${P[ans[0]]}, ${P[ans[1]]}" style="margin:10px -4px 0;display:flex;flex-wrap:wrap;gap:4px;align-items:center">${fit(nameOr(ans[0]), 58, 6, 240)}${fit(nameOr(ans[1]), 58, 12, 270, 'margin-left:auto')}</h2>` : '';
+    if (!found) top = headTop(head, two([headOf(0), headOf(2)], 'lose')) + shown + t(line, 19, 700, 6);
+    else top = headTop(head,
       c < 3 ? two(ans.map(headOf), 'shout') : `<div aria-hidden="true" style="display:flex;flex-wrap:wrap;margin:4px 0 0 -5px">${ans.map((i) => `<span style="margin-right:-5px">${face(headOf(i), 'shout', c > 6 ? 38 : c > 5 ? 47 : c > 4 ? 56 : 66)}</span>`).join('')}</div>`) + shown;
   }
-  return top + '<div style="text-align:right;font-size:15px;font-weight:500;margin:5px 0 2px">Total</div>' + `<ol class="soft" style="list-style:none;margin:0;padding:0;border-bottom:2px solid #000">${G.ranking.map((x, k) => row(k, x, G.old.indexOf(x.i), n() > 6)).join('')}</ol>`
-    + foot(G.paused !== null ? `<div class="act">${pause()}</div>` : `<div class="act" id="act">${G.ready ? '<div id="wait"></div>' : big('Continue', 'continue') + note('')}</div>`);
+  return top + '<div style="text-align:right;font-size:15px;font-weight:500;margin:5px 0 2px">' + _('Total') + '</div>' + `<ol class="soft" style="list-style:none;margin:0;padding:0;border-bottom:2px solid #000">${G.ranking.map((x, k) => row(k, x, G.old.indexOf(x.i), n() > 6)).join('')}</ol>`
+    + foot(G.paused !== null ? `<div class="act">${pause()}</div>` : `<div class="act" id="act">${G.ready ? '<div id="wait"></div>' : big(_('Continue'), 'continue') + note('')}</div>`);
 }
 
 // ---------- end
+const pts = (x) => _(Math.abs(x) === 1 ? 'with {0} point' : 'with {0} points', minus(x));
+const winners = (w) => _(`${['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][w]} winners`);
 function end() {
   const P = names(), r = R.ranking.map((x) => ({ ...x, i: place(x.id) })), win = r.filter((x) => x.place === 1), w = win.length, long = n() > 6, many = w > 1, last = r.at(-1).place;
-  const pts = (x) => `with ${minus(x)} point${Math.abs(x) === 1 ? '' : 's'}`;
-  const top = !many ? `<div style="display:flex;align-items:center;gap:6px"><span style="flex:none;margin:10px 26px 16px 18px">${dance(headOf(win[0].i), 118)}</span><div>${h(win[0].i ? 'The winner is' : 'You win!', 26)}<div style="margin-top:8px">${fit(P[win[0].i].toUpperCase(), 84, 5, 188)}</div>${t(pts(win[0].total), 20, 700, 8)}</div></div>`
-    : h(`${['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][w]} winners`, 30) + `<div aria-hidden="true" style="display:flex;justify-content:center;gap:${w > 4 ? 6 : w > 2 ? 18 : 52}px;margin-top:16px">${win.map((x) => dance(headOf(x.i), w > 2 ? Math.min(90, 300 / w) : 116)).join('')}</div>` + (w === 2 ? `<h2 aria-label="${P[win[0].i]} and ${P[win[1].i]}" style="margin:20px -4px 0;display:flex;flex-wrap:wrap;gap:4px">${fit(P[win[0].i].toUpperCase(), 58, 6, 240)}${fit(P[win[1].i].toUpperCase(), 58, 12, 270, 'margin-left:auto')}</h2>` : '');
+  const top = !many ? `<div style="display:flex;align-items:center;gap:6px"><span style="flex:none;margin:10px 26px 16px 18px">${dance(headOf(win[0].i), 118)}</span><div>${h(win[0].i ? _('The winner is') : _('You win!'), 26)}<div style="margin-top:8px">${fit(P[win[0].i].toUpperCase(), 84, 5, 188)}</div>${t(pts(win[0].total), 20, 700, 8)}</div></div>`
+    : h(winners(w), 30) + `<div aria-hidden="true" style="display:flex;justify-content:center;gap:${w > 4 ? 6 : w > 2 ? 18 : 52}px;margin-top:16px">${win.map((x) => dance(headOf(x.i), w > 2 ? Math.min(90, 300 / w) : 116)).join('')}</div>` + (w === 2 ? `<h2 aria-label="${P[win[0].i]}, ${P[win[1].i]}" style="margin:20px -4px 0;display:flex;flex-wrap:wrap;gap:4px">${fit(P[win[0].i].toUpperCase(), 58, 6, 240)}${fit(P[win[1].i].toUpperCase(), 58, 12, 270, 'margin-left:auto')}</h2>` : '');
   const H = many || long ? 52 : 62;
-  return top + `<ol class="soft" style="list-style:none;margin:14px 0 0;padding:0;border-bottom:2px solid #000">${r.map((x, k) => `<li style="display:grid;grid-template-columns:44px 50px minmax(0,1fr) auto;gap:8px;align-items:center;height:${H}px;border-top:2px solid #000"><span style="display:flex;justify-content:center">${tile(String(x.place), 38, k + 40)}</span>${face(headOf(x.i), x.place < 3 ? 'win' : x.place < last ? 'calm' : 'lose', H - 12)}<div style="font-weight:700;font-size:19px;letter-spacing:-.3px;white-space:nowrap">${P[x.i]}${x.i ? '' : ' <span style="font-weight:500">(you)</span>'}</div><b style="font-size:26px">${minus(x.total)}</b></li>`).join('')}</ol>`
-    + (!isHost() ? foot(box(t(`Waiting for <b>${R.hostName}</b>, the host, to start a new game.`, 17), 0, 0, '12px 14px 13px')) + tail(small('Back to the lobby', 'relobby')) : foot(R.starting || S.starting ? big('Starting...', 'none').replace('<button', '<button disabled') : big('Play again', 'again')) + tail(small('Back to the lobby', 'relobby') + note('A new game uses new films first.')));
+  return top + `<ol class="soft" style="list-style:none;margin:14px 0 0;padding:0;border-bottom:2px solid #000">${r.map((x, k) => `<li style="display:grid;grid-template-columns:44px 50px minmax(0,1fr) auto;gap:8px;align-items:center;height:${H}px;border-top:2px solid #000"><span style="display:flex;justify-content:center">${tile(String(x.place), 38, k + 40)}</span>${face(headOf(x.i), x.place < 3 ? 'win' : x.place < last ? 'calm' : 'lose', H - 12)}<div style="font-weight:700;font-size:19px;letter-spacing:-.3px;white-space:nowrap">${P[x.i]}${x.i ? '' : ' <span style="font-weight:500">(' + _('you') + ')</span>'}</div><b style="font-size:26px">${minus(x.total)}</b></li>`).join('')}</ol>`
+    + (!isHost() ? foot(box(t(_('Waiting for {0}, the host, to start a new game.', `<b>${R.hostName}</b>`), 17), 0, 0, '12px 14px 13px')) + tail(small(_('Back to the lobby'), 'relobby')) : foot(R.starting || S.starting ? big(_('Starting...'), 'none').replace('<button', '<button disabled') : big(_('Play again'), 'again')) + tail(small(_('Back to the lobby'), 'relobby') + note(_('A new game uses new films first.'))));
 }
 
 // ---------- draw and tick
@@ -277,7 +304,7 @@ const key = () => JSON.stringify(G ? [G.absent, G.sel, G.conf, G.ready, G.paused
 function draw(anew) {
   if (S.screen === 'room') { S.key = key(); S.fresh = fresh(); }
   const focus = document.activeElement?.dataset?.a, y = scrollY;
-  app.innerHTML = `<div class="in">${SCREENS[S.screen]()}</div>`;
+  app.innerHTML = `<div class="in">${(wide.matches ? WIDE : SCREENS)[S.screen]()}</div>`;
   app.className = S.screen === 'room' ? R.screen : S.screen; if (!anew) app.classList.add('still');
   tick(); if (anew) size(); else fitted();
   if (anew) scrollTo(0, 0); else { scrollTo(0, y); if (focus) document.querySelector(`[data-a="${focus}"]`)?.focus({ preventScroll: true }); }
@@ -285,7 +312,13 @@ function draw(anew) {
 let fitted = () => {};   // puts the sizes of this page back after a new drawing, so that nothing moves
 function size() {   // short phones: first the posters and large heads become smaller, then the footer, then the answers
   // svh is the screen height with the browser bars visible: it stays the same when the bars hide, so the page does not change during a scroll
-  const root = document.documentElement, z = Math.min(root.clientWidth, 430) / 390, V = el('svh').offsetHeight || innerHeight, H = Math.floor(V / z) - 1, all = (c, k) => document.querySelectorAll(c).forEach((e) => { e.style.zoom = k; });
+  const root = document.documentElement, V = el('svh').offsetHeight || innerHeight;
+  if (wide.matches) {                                               // each page is 1200 x 680 and scales with the window. Only the library is longer, and scrolls
+    const k = Math.min(root.clientWidth / 1200, V / 680, 2.4);
+    fitted = () => {}; app.style.zoom = ''; app.classList.remove('tight');
+    root.style.setProperty('--z', k); root.style.setProperty('--h', `${Math.max(680, Math.floor(V / k))}px`); return;
+  }
+  const z = Math.min(root.clientWidth, 430) / 390, H = Math.floor(V / z) - 1, all = (c, k) => document.querySelectorAll(c).forEach((e) => { e.style.zoom = k; });
   const timed = S.screen === 'room' && R.screen === 'game';
   root.style.setProperty('--z', z);
   const fits = (a, b, tight, c = 1, whole = 1) => { fitted = () => { root.style.setProperty('--h', `${Math.floor(H / whole)}px`); app.style.zoom = whole; all('.in', c); all('.shrink', a); all('.soft', b); app.classList.toggle('tight', tight); }; fitted(); return document.body.offsetHeight <= V; };
@@ -299,24 +332,24 @@ function size() {   // short phones: first the posters and large heads become sm
   if (!timed) fits(.5, .9, true);   // this page scrolls: keep its text readable
 }
 const heads = (l, w) => `<span style="display:flex">${l.map((i) => face(headOf(i), 'calm', w, 'margin-right:-3px')).join('')}</span>`;
-const waiting = (l, x) => box(`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;height:100%"><div style="white-space:nowrap">${h(`Waiting for ${plural(l.length, 'player')}`, 21, 0, 'h2')}${t(x, 15, 500, 3)}</div>${l.length < 5 ? heads(l, l.length > 2 ? 30 : 44) : ''}</div>`, 0, 0, '8px 14px');
+const waiting = (l, x) => wide.matches ? WIDE.waiting(l, x) : box(`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;height:100%"><div style="white-space:nowrap">${h(_('Waiting for {0}', plural(l.length, 'player')), 21, 0, 'h2')}${t(x, 15, 500, 3)}</div>${l.length < 5 ? heads(l, l.length > 2 ? 30 : 44) : ''}</div>`, 0, 0, '8px 14px');
 function tick() {
   if (Net.lost()) return;
   app.style.background = document.body.style.background = paper();
   if (S.screen === 'reading') {
     const s = (Date.now() - S.t0) / 1500, f = S.file, c = f?.counts, part = (a) => c && s >= a;
     el('bar').style.width = `${Math.min(100, (c ? s : Math.min(s, .2)) * 100)}%`;
-    put('rows', list([['Watched films', c?.films], ['Ratings', c?.ratings], ['Diary', c && `${c.entries} entries`], ['Hearts', c?.hearts]].map(([a, x], k) => check(a, part((k + 1) / 4) ? x : k === 0 || part(k / 4) ? 'reading' : 'next', part((k + 1) / 4) || null)).join(''), 26));
+    put('rows', list([[_('Watched films'), c?.films], [_('Ratings'), c?.ratings], [_('Diary'), c && _('{0} entries', c.entries)], [_('Hearts'), c?.hearts]].map(([a, x], k) => check(a, part((k + 1) / 4) ? x : k === 0 || part(k / 4) ? _('reading') : _('next'), part((k + 1) / 4) || null)).join(''), 26));
     if (f && (s > 1.15 || !c)) page(f.state === 'complete' ? 'summary' : f.state);
   } else if (S.screen === 'room' && G?.paused === null && G.phase === 'question') {
     const v = G.voters, ok = done(), s = seconds(), wait = v.filter((i) => !ok.includes(i));
-    put('clock', clock()); put('others', `The others vote about you. ${ok.length} of ${v.length} have confirmed.`);
-    if (G.conf) put('wait', waiting(wait, 'You cannot change your vote now.'));
-    else put('note', s > 5 ? `${ok.length} of ${v.length} players have confirmed` : `<span style="background:#fff;box-shadow:0 0 0 5px #fff"><b>${plural(s, 'second')}.</b> At 0, your selection is your vote.</span>`);   // same height: nothing moves
+    put('clock', (wide.matches ? WIDE : { clock }).clock()); put('others', _('The others vote about you. {0} of {1} have confirmed.', ok.length, v.length));
+    if (G.conf) put('wait', waiting(wait, _('You cannot change your vote now.')));
+    else put('note', s > 5 ? _('{0} of {1} players have confirmed', ok.length, v.length) : `<span style="${wide.matches ? WIDE.last : 'background:#fff;box-shadow:0 0 0 5px #fff'}"><b>${plural(s, 'second')}.</b> ${_('At 0, your selection is your vote.')}</span>`);   // same height: nothing moves
   } else if (S.screen === 'room' && G?.paused === null) {
-    const all = present(), ok = readyList(), s = seconds(), then = G.i + 1 === G.total ? 'Final ranking' : 'Next question';
-    put('note', `${ok.length} of ${all.length} are ready. ${then} in ${s} s.`);
-    put('wait', waiting(all.filter((i) => !ok.includes(i)), `${then} in ${s} s.`));
+    const all = present(), ok = readyList(), s = seconds(), then = G.i + 1 === G.total ? _('Final ranking') : _('Next question'), soon = _('{0} in {1} s.', then, s);
+    put('note', `${_('{0} of {1} are ready.', ok.length, all.length)} ${soon}`);
+    put('wait', waiting(all.filter((i) => !ok.includes(i)), soon));
   }
 }
 
@@ -339,16 +372,17 @@ async function turnHead(d) {
   const f = freeHeads(), k = f[(f.indexOf(L[0].head) + d + f.length) % f.length]; L[0].head = k; draw(); act('head', { head: k });
 }
 const DO = {
+  lang: (x) => { try { localStorage.lang = x; } catch { /* no storage: the language does not change */ } location.reload(); },
   home: goHome, credits: () => page('credits'), delete: () => page('delete'), login: () => page('login', { typed: '' }), import: () => page('import'), reimport: () => page('import', { after: 'profile' }), none: () => {},
   profile: async () => { page('profile', { feed: '' }); const was = JSON.stringify(ME); await account('GET', 'me'); if (S.screen !== 'profile') return; if (!ME) goHome(); else if (JSON.stringify(ME) !== was) draw(); },
   create: () => ME?.ready ? create() : page('import', { after: 'create' }),
   join: async () => {
     const code = el('code').value.trim().toUpperCase(), say = (x) => { document.querySelector('label[for=code]').textContent = x; el('code').focus(); };
-    if (!/^[A-Z]{6}$/.test(code)) return say('Type the 6 letters');
+    if (!/^[A-Z]{6}$/.test(code)) return say(_('Type the 6 letters'));
     S.note = '';
     if (!ME) return page('import', { after: 'join', code });
     const r = await Net.ask('POST', `rooms/${code}/join`, {});
-    if (r.status === 404) say('No room has this code'); else if (r.status === 409) say('This room is full'); else if (r.status === 200) stay(r); else thrown(r.status);
+    if (r.status === 404) say(_('No room has this code')); else if (r.status === 409) say(_('This room is full')); else if (r.status === 200) stay(r); else thrown(r.status);
   },
   dologin: async () => {
     const name = el('user').value.trim().slice(0, 30); if (!name) return el('user').focus();
@@ -361,8 +395,8 @@ const DO = {
     S.file = null; if (r.status !== 200) return page('invalid');
     if (S.after === 'create') create(); else if (S.after === 'join' && S.code) enter(S.code); else page(S.after === 'profile' ? 'profile' : 'home', { after: '' });
   },
-  update: async (_, b) => {
-    b.disabled = true; put('feed', 'Reading your diary...');
+  update: async (arg, b) => {
+    b.disabled = true; put('feed', _('Reading your diary...'));
     const r = await account('POST', 'me/update', {}); S.feed = { 502: 'Letterboxd did not answer. Try again later.', 429: 'Wait one minute, then try again.' }[r.status] || '';
     if (S.screen === 'profile') draw();
   },
@@ -374,14 +408,14 @@ const DO = {
   wipe: async () => { const r = await account('DELETE', 'me'); if (r.status === 409) return DO.profile(); ME = null; goHome(); },
   leave: () => { fetch(`/api/rooms/${S.code}/leave`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); goHome(); },
   copy: async () => {
-    let x = 'Copied. Paste it in your browser';
+    let x = _('Copied. Paste it in your browser');
     try { await navigator.clipboard.writeText(`https://${PAGE}`); } catch { x = PAGE; }
     put('copy', small(x, 'copy'));
   },
   share: async () => {
     const url = `${location.origin}/${R.code}`, say = (x) => { S.shared = x; put('share', small(x, 'share')); };
-    if (navigator.share) { try { await navigator.share({ title: 'Who rated this?', text: `Room code: ${R.code}`, url }); } catch { /* closed */ } return; }
-    try { await navigator.clipboard.writeText(url); say('Copied. Send it to your friends'); } catch { say(`Tell your friends the code ${R.code}`); }
+    if (navigator.share && !wide.matches) { try { await navigator.share({ title: 'Who rated this?', text: `${_('Room code')}: ${R.code}`, url }); } catch { /* closed */ } return; }
+    try { await navigator.clipboard.writeText(url); say(wide.matches ? _('Link copied. Send it to your friends') : _('Copied. Send it to your friends')); } catch { say(_('Tell your friends the code {0}', R.code)); }
   },
   prev: () => turnHead(-1), next: () => turnHead(1), start: begin, again: begin, relobby: () => act('lobby'),
   pick: (i) => { i = +i; vote(G.sel.includes(i) ? G.sel.filter((x) => x !== i) : [...G.sel, i]); },
@@ -390,11 +424,11 @@ const DO = {
   continue: () => { mine.ready = true; own(); S.key = key(); el('act').innerHTML = '<div id="wait"></div>'; tick(); act('continue', { i: G.i }); },
   retry: () => Net.again(),
 };
-el('net').innerHTML = `${h('No connection', 24, 0, 'h2')}${t('Your phone tries again every few seconds. Your score is safe.', 17, 500, 4)}<div style="margin-top:12px">${small('Try again now', 'retry')}</div>`;
+const lost = () => { el('net').innerHTML = wide.matches ? WIDE.lost() : `${h(_('No connection'), 24, 0, 'h2')}${t(_('Your phone tries again every few seconds. Your score is safe.'), 17, 500, 4)}<div style="margin-top:12px">${small(_('Try again now'), 'retry')}</div>`; };
+lost();
 Net.changed = () => { el('net').hidden = !Net.lost(); };
 
-el('file').addEventListener('change', async (e) => {
-  const file = e.target.files[0]; if (!file) return;
+async function read(file) {
   const t0 = Date.now(); page('reading', { t0, file: null, fileName: file.name });
   let f; try { f = Import.readExport(new Uint8Array(await file.arrayBuffer()), file.name); } catch { f = { state: 'invalid' }; }
   if (S.screen !== 'reading' || S.t0 !== t0) return;   // cancelled
@@ -403,6 +437,15 @@ el('file').addEventListener('change', async (e) => {
     await account('POST', 'import', { name: f.name, exported: f.exported, missing: f.missing, films: [] });
     if (S.after === 'join' && S.code && ME) Net.ask('POST', `rooms/${S.code}/join`, {}).then((r) => { if (r?.status === 200 && S.after === 'join') { S.live = true; follow(S.code); } });
   }
+}
+el('file').addEventListener('change', (e) => { if (e.target.files[0]) read(e.target.files[0]); });
+// Drop the file on an import page.
+const mayDrop = () => ['import', 'invalid', 'incomplete'].includes(S.screen) && !Net.lost(), over = (on) => el('drop')?.classList.toggle('over', on);
+document.addEventListener('dragover', (e) => { e.preventDefault(); if (mayDrop()) over(true); else e.dataTransfer.dropEffect = 'none'; });
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) over(false); });
+document.addEventListener('drop', (e) => {
+  e.preventDefault(); over(false); const f = e.dataTransfer.files[0]; if (!f || !mayDrop()) return;
+  if (/\.zip$/i.test(f.name)) read(f); else page('invalid', { fileName: f.name });
 });
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
@@ -418,8 +461,9 @@ document.addEventListener('pointerdown', (e) => { sliding = !!e.target.closest('
 // The stars are drawn again while the finger moves, so listen on the touched element itself: it gets the events also after it left the page.
 document.addEventListener('touchstart', (e) => { if (e.target.closest('#rate')) e.target.addEventListener('touchmove', (m) => slide(m.touches[0]), { passive: true }); }, { passive: true });
 document.addEventListener('pointermove', (e) => { if (sliding && e.pointerType === 'mouse' && e.buttons & 1) slide(e); });
-let wide = innerWidth;
-addEventListener('resize', () => { if (innerWidth !== wide || !document.activeElement?.matches('input')) { wide = innerWidth; size(); } });
+let width = innerWidth;
+addEventListener('resize', () => { if (innerWidth !== width || !document.activeElement?.matches('input')) { width = innerWidth; size(); } });
+wide.addEventListener('change', () => { lost(); draw(true); });     // the window became wide or narrow
 document.fonts?.ready.then(size);
 
 // ---------- open the app: directly back to the room, or to the page that was open before a reload

@@ -1,6 +1,7 @@
 // The longest cases must fit on each phone: 8 players, 15-character names, a long title. The pictures are in test-results/.
 const { test, expect } = require('@playwright/test');
-const SIZES = [[320, 500], [344, 740], [360, 560], [375, 553], [390, 700], [430, 800], [768, 950]];
+const SIZES = [[320, 500], [344, 740], [360, 560], [375, 553], [390, 700], [430, 800], [768, 950]], COMPUTERS = [[900, 1000], [1024, 640], [1280, 595], [1440, 780], [1920, 950]];
+const speak = (context, lang) => context.addInitScript((x) => { localStorage.lang = x; }, lang);
 
 /** Runs on the phone: the states as the server sends them. Player 1 is this phone. */
 function states() {
@@ -44,31 +45,59 @@ function problems() {
   buttons.forEach((a, i) => buttons.slice(i + 1).forEach((b) => { const x = box(a), y = box(b); if (!a.contains(b) && !b.contains(a) && Math.min(x.right, y.right) - Math.max(x.left, y.left) > 3 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 3) bad.push(`buttons on top of each other: ${a.textContent} / ${b.textContent}`); }));
   for (const e of document.querySelectorAll('#app svg, #app img')) if (box(e).left < -1 || box(e).right > W + 1) bad.push(`picture off the screen: ${e.closest('[aria-label]')?.getAttribute('aria-label') || e.parentElement.outerHTML.slice(0, 80)}`);
   if (document.documentElement.scrollWidth > W) bad.push('scrolls to the side');
+  // the computer layout has fixed heights: no part may go out of its column, or over the next part
+  const z = +getComputedStyle(document.documentElement).getPropertyValue('--z');
+  for (const p of document.querySelectorAll('.pg, .col, .top, .slot, .act:not(.lob)')) [...p.children].filter((e) => !e.matches('[aria-hidden], .shrink') && getComputedStyle(e).position !== 'absolute').forEach((e, i, all) => {
+    const b = box(e), before = all[i - 1] && box(all[i - 1]), column = getComputedStyle(p).flexDirection === 'column';
+    if (b.bottom > box(p).bottom + 3 * z) bad.push(`too tall for .${p.className}: ${e.textContent.slice(0, 40)}`);
+    if (before && column && !e.matches('.down') && b.top < before.bottom - 3 * z || before && column && e.matches('.down, .act') && b.top < before.bottom - 1) bad.push(`over the part before it: ${e.textContent.slice(0, 40)}`);
+    if (before && !column && innerWidth >= 900 && b.left < before.right - 1) bad.push(`over the part beside it: ${e.textContent.slice(0, 40)}`);
+  });
   if (R?.screen === 'game' && document.documentElement.scrollHeight > innerHeight) bad.push('a timed page scrolls');
   return bad;
 }
 
-for (const [width, height] of SIZES) test(`the longest cases fit on ${width}x${height}`, async ({ browser }, info) => {
-  const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 })).newPage(), wrong = [];
+/** Runs on the phone or computer: the pages outside a room, with the longest cases. */
+function pages() {
+  const name = 'mmwwmmwwmmwwmmw', counts = { films: 12345, ratings: 10234, rewatches: 1234, hearts: 2345, entries: 11111 }, file = { name, counts, has: { watched: true, ratings: true, diary: true } }, bad = { name, counts: { ...counts, ratings: 12 }, has: { watched: true, ratings: true, diary: false } };
+  const me = { name, ready: true, films: 12345, ratings: 10234, rewatches: '1234', feedAt: '2026-12-23T10:00:00Z', added: 12 }, fileName = 'holiday-photos-of-the-year-2026-and-more-(1).zip';
+  const films = [["Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb", 1964, 9, true, true], ['Donaudampfschifffahrtsgesellschaft', null, null, false, false], ['Night of the Day of the Dawn of the Son of the Bride of the Return of the Revenge of the Terror of the Attack of the Evil, Mutant, Hellbound, Flesh-Eating Living Dead', 1991, 1, false, true]];
+  return { home: [null, {}], 'home with a profile': [me, { note: 'No room has this code', code: 'WMWMWM' }], login: [null, {}], 'login no name': [null, { typed: 'mmwwmmwwmmwwmmw' }], import: [null, {}], reading: [null, { fileName, file, t0: Date.now() - 800 }], summary: [null, { file }], invalid: [null, { fileName }], incomplete: [null, { file: bad }],
+    profile: [me, {}], 'profile feed error': [{ ...me, playing: true }, { feed: 'Letterboxd did not answer. Try again later.' }], 'profile no films': [{ ...me, ready: false }, {}], delete: [me, {}], library: [me, { films }], closed: [me, {}], credits: [null, {}] };
+}
+const quiet = (page) => page.evaluate(() => { window.missing = []; if (FRENCH) Object.setPrototypeOf(FR, new Proxy({}, { get: (_, k) => { window.missing.push(k); } })); });
+
+for (const lang of ['en', 'fr']) for (const [width, height] of [...SIZES, ...COMPUTERS]) test(`the longest cases fit on ${width}x${height}, ${lang}`, async ({ browser }, info) => {
+  const computer = width >= 900, context = await browser.newContext({ viewport: { width, height }, hasTouch: !computer, isMobile: !computer, deviceScaleFactor: 1 }); await speak(context, lang);
+  const page = await context.newPage(), wrong = [];
   page.on('pageerror', (e) => wrong.push(e.message));
-  await page.goto('/');
-  for (const name of await page.evaluate(`Object.keys((${states})())`)) {
-    await page.evaluate(`(() => { const v = (${states})()[${JSON.stringify(name)}]; ME = { name: 'wim_wenders_fan', ready: true }; S.code = v.code; S.screen = 'room'; R = null; S.fresh = ''; take(v); })()`);
-    await page.waitForTimeout(name.startsWith('reveal') ? 250 : 60);
+  await page.goto('/'); await quiet(page);
+  const look = async (name) => {
     wrong.push(...(await page.evaluate(problems)).map((x) => `${name}: ${x}`));
     await page.evaluate(() => document.getAnimations().forEach((a) => { if (a.effect.getTiming().iterations !== Infinity) a.finish(); }));
     await page.screenshot({ path: info.outputPath(`${name.replace(/\W+/g, '-')}.png`), fullPage: true });
+  };
+  for (const name of await page.evaluate(`Object.keys((${pages})())`)) {
+    await page.evaluate(`(() => { const [me, x] = (${pages})()[${JSON.stringify(name)}]; ME = me; Object.assign(S, { code: '', note: '', typed: '', feed: '', after: '', screen: ${JSON.stringify(name.split(' ')[0])} }, x); draw(true); })()`);
+    await page.waitForTimeout(40); await look(name);
   }
+  for (const name of await page.evaluate(`Object.keys((${states})())`)) {
+    await page.evaluate(`(() => { const v = (${states})()[${JSON.stringify(name)}]; ME = { name: 'wim_wenders_fan', ready: true }; S.code = v.code; S.screen = 'room'; R = null; S.fresh = ''; take(v); })()`);
+    await page.waitForTimeout(name.startsWith('reveal') ? 250 : 60); await look(name);
+  }
+  await page.evaluate(() => { el('net').hidden = false; }); await look('no connection');
+  wrong.push(...(await page.evaluate(() => window.missing)).filter((x) => typeof x === 'string').map((x) => `no French for: ${x}`));
   expect([...new Set(wrong)]).toEqual([]);
 });
 
-test('a button that stays on the page moves nothing', async ({ browser }) => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 })).newPage(), moved = [];
+for (const [width, height, lang] of [[390, 664, 'en'], [390, 664, 'fr'], [1280, 700, 'en'], [1280, 700, 'fr']]) test(`a button that stays on the page moves nothing, ${width}, ${lang}`, async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: width < 900, deviceScaleFactor: 1 }); await speak(context, lang); const page = await context.newPage(), moved = [];
   const show = (name) => page.evaluate(`(() => { const v = (${states})()[${JSON.stringify(name)}]; ME = { name: 'wim_wenders_fan', ready: true }; S.code = v.code; S.live = false; S.screen = 'room'; R = null; S.fresh = ''; take(v); document.getAnimations().forEach((a) => { if (a.effect.getTiming().iterations !== Infinity) a.finish(); }); })()`);
-  const places = () => page.evaluate(() => [...document.querySelectorAll('#app h1, #app h2, #app p, #app button, #app img, #app li, #app label')].filter((e) => !e.closest('.act')).map((e) => { const b = e.getBoundingClientRect(); return [e.tagName, ...[b.left, b.top, b.width, b.height].map(Math.round)].join(); }).join('\n') + scrollY + document.documentElement.scrollHeight);
+  const places = () => page.evaluate(() => [...document.querySelectorAll('#app h1, #app h2, #app p, #app button, #app img, #app li, #app label')].filter((e) => !e.closest('.act, .slot')).map((e) => { const b = e.getBoundingClientRect(); return [e.tagName, ...[b.left, b.top, b.width, b.height].map(Math.round)].join(); }).join('\n') + scrollY + document.documentElement.scrollHeight);
   const still = async (name, f) => { const before = await places(); await f(); await page.waitForTimeout(80); const after = (await places()).split('\n'); before.split('\n').forEach((x, i) => { if (x !== after[i]) moved.push(`${name}: ${x} > ${after[i]}`); }); };
   const tap = (s) => () => page.locator(s).first().tap();
   await page.goto('/');
+  await still('no code', tap('[data-a=join]'));
   await show('lobby 1 question');
   await still('other character', () => page.evaluate(() => { const v = structuredClone(R); v.players[0].head = 5; take(v); }));
   await still('a player is not ready', () => page.evaluate(() => { const v = structuredClone(R); v.players[1].notReady = 'ratings missing'; take(v); }));

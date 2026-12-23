@@ -1,0 +1,21 @@
+/* The computer layout: the approved desktop prototype. app.blade.php loads this file only for wide windows, after app.css. */
+:root{--h:680px}
+#rays{position:fixed;inset:0;width:100%;height:100%}
+#stage{width:1200px;position:relative}
+#app{width:auto;min-height:var(--h);padding:40px;justify-content:center;overflow:visible}
+.pg{position:relative;width:1120px;height:600px;display:flex;justify-content:space-between}
+.col{flex:none;display:flex;flex-direction:column}.down{margin-top:auto}
+.col>.link,.pg>.link{align-self:flex-start}
+.small{font-size:20px}.big{height:68px;font-size:33px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center}.pair .big{height:62px;font-size:28px}
+.top{position:relative;height:146px;flex:none;display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px}
+.act{height:74px;margin-top:auto;flex-direction:row;align-items:center;gap:22px}.act .big{width:400px;height:70px;flex:none}.act #note{text-align:left!important;font-size:18px!important}.act #wait,.act #wait>div{width:100%;height:74px}.act>div:not([id]){width:100%}
+.slot{height:104px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
+.num{height:62px;font-size:28px}.side{width:60px;height:74px}
+#rate{margin:0!important}
+#drop{height:480px;background:#fff;clip-path:polygon(1% 1%,99% 0,100% 98%,0 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#drop.over{background:var(--vote);outline:4px solid #000;outline-offset:-16px}
+#net{padding:18px 0 26px}#net>div{max-width:none;width:1120px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;zoom:var(--z)}
+#lang{top:0;right:0;gap:8px}#lang .num{width:60px;height:50px;font-size:20px}
+/* Under the mouse, only the color of the paper changes: nothing moves. */
+@media (hover:hover){.big:hover,.small.inv:hover,.side:hover{background:#3d3d3d}.small:not(.inv):hover,.num:not(.on):hover,.paper[aria-pressed=false]:not(:disabled):hover .cut{background:#fff1b0!important}#rate>div:hover path[fill="#fff"]:first-child{fill:#fff1b0}}

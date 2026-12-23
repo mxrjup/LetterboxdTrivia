@@ -1,6 +1,6 @@
 # Who rated this?
 
-A film party game for 3 to 8 friends, each on their own phone. The questions come from the real Letterboxd data of the group: "Who gave this film half a star?"
+A film party game for 3 to 8 friends, each on their own phone or computer, in English or French. The questions come from the real Letterboxd data of the group: "Who gave this film half a star?"
 
 Laravel (PHP) and MariaDB or SQLite. No build step, no queue, no WebSocket server: the phones ask the server for news about once per second.
 
@@ -57,9 +57,9 @@ To update the app later, run `bash ~/sites/who-rated-this/deploy.sh` again. To r
 ```sh
 vendor/bin/phpunit        # server: questions, points, selection, rooms, posters, RSS, delete
 npm install
-npm run test:import       # the import of the ZIP file
+npm run test:import       # the import of the ZIP file, and the French texts
 npx playwright install chromium
-npm run test:phones       # full games with four phone-size browsers, and the longest cases on 7 phone sizes
+npm run test:phones       # full games with phones and computers, in English and French, and the longest cases in 12 sizes
 ```
 
 The tests use invented players and invented TMDB and Letterboxd servers.
@@ -71,7 +71,9 @@ The tests use invented players and invented TMDB and Letterboxd servers.
 | Import on the phone | `public/js/import.js` |
 | Library, RSS, posters | `app/Library.php`, `app/Letterboxd.php`, `app/Tmdb.php` |
 | Rules: questions and points, selection, live game | `app/Game/Question.php`, `Picker.php`, `Room.php` |
-| Screens | `public/js/app.js`, `public/js/ui.js`, `public/css/app.css` |
+| Screens on a phone, and what each button does | `public/js/app.js`, `public/js/ui.js`, `public/css/app.css` |
+| Screens on a computer (window of 900 x 500 or larger) | `public/js/wide.js`, `public/css/wide.css` |
+| French texts | `public/js/lang.js` |
 
 `Room.php` knows nothing about the database or HTTP. Its full state is one JSON value in the table `rooms`. No program always runs: each request first does all that must have happened until now (`tick`).
 
