@@ -82,3 +82,22 @@ test('a button that stays on the page moves nothing', async ({ browser }) => {
   await show('end one winner'); await still('play again', () => page.evaluate(() => { const v = structuredClone(R); v.starting = true; take(v); }));
   expect(moved).toEqual([]);
 });
+
+test('the stars follow the finger, and a vote can change until it is confirmed', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 })).newPage(), touch = await page.context().newCDPSession(page);
+  const show = (name) => page.evaluate(`(() => { const v = (${states})()[${JSON.stringify(name)}]; ME = { name: 'wim_wenders_fan', ready: true }; S.code = v.code; S.live = false; S.screen = 'room'; R = null; S.fresh = ''; take(v); })()`);
+  const middle = async (v) => { const b = await page.locator(`[data-v="${v}"]`).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const selected = () => page.evaluate(() => G.sel.join());
+  await page.goto('/'); await show('question 4');
+  const seen = [], places = {}; for (let v = 1; v <= 10; v++) places[v] = await middle(v);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [places[2]] });
+  for (const v of [3, 5, 8, 9, 6]) { await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [places[v]] }); await page.waitForTimeout(50); seen.push(await selected()); }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  expect(seen).toEqual(['3', '5', '8', '9', '6']);
+
+  await show('question 1');
+  for (const [i, want] of [[3, '3'], [5, '3,5'], [3, '5'], [5, '']]) { await page.locator(`[data-a="pick:${i}"]`).tap(); expect(await selected()).toBe(want); }
+  await expect(page.locator('[data-a=confirm]')).toHaveText('Confirm no vote');
+  await page.locator('[data-a="pick:0"]').tap(); await page.locator('[data-a=confirm]').tap();
+  await expect(page.locator('[data-a="pick:3"]')).toBeDisabled(); expect(await selected()).toBe('0');
+});

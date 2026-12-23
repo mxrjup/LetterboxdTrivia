@@ -30,11 +30,14 @@ class RoomStore
         return $row ? new Room(json_decode($row->state, true)) : null;
     }
 
-    /** Only one phone at a time changes a room. */
+    /**
+     * Only one phone at a time changes a room. The transaction starts with a write, not with a read: thus the other
+     * phones wait for their turn in MariaDB and also in SQLite.
+     */
     public function change(string $code, Closure $change): ?Room
     {
         return DB::transaction(function () use ($code, $change) {
-            DB::table('rooms')->where('code', $code)->lockForUpdate()->first();
+            DB::table('rooms')->where('code', $code)->where('active_at', '>', $this->now() - self::LIFE)->update(['active_at' => $this->now()]);
             if ($room = $this->read($code)) {
                 $change($room);
                 DB::table('rooms')->where('code', $code)->update(['state' => json_encode($room->s), 'active_at' => $this->now()]);

@@ -10,7 +10,7 @@ Route::prefix('api')->group(function () {
     Route::get('me/library', [PlayerController::class, 'library']);
     Route::post('me/update', [PlayerController::class, 'update'])->middleware('throttle:10,1,update');
     Route::post('login', [PlayerController::class, 'login'])->middleware('throttle:30,1,login');
-    Route::post('import', [PlayerController::class, 'import'])->middleware('throttle:30,1,import');
+    Route::post('import', [PlayerController::class, 'import'])->middleware('throttle:60,1,import');
 
     Route::post('rooms', [RoomController::class, 'create'])->middleware('throttle:30,1,rooms');
     Route::prefix('rooms/{code}')->where(['code' => '[A-Za-z]{6}'])->group(function () {

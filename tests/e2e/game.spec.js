@@ -142,3 +142,32 @@ test('wrong files, and the friends see who is not ready', async ({ browser }) =>
   await d.tap('[data-a=leave]'); await a.until(() => R.players.length === 3, null, 5000);
   for (const p of [...phones, d]) expect(p.errors).toEqual([]);
 });
+
+test('the host leaves and comes back, and a full room', async ({ browser }) => {
+  const { phones, code } = await lobby(browser, 'e', 3), [a, b, c] = phones;
+  const hostName = async (p) => { const s = await p.state(); return s.players.find((x) => x.id === s.host).name; };
+  await a.tap('label:has-text("15")'); await b.sees('15 questions');
+  const next = (await a.state()).players[1].name;   // the player who joined first after the host
+  await a.tap('[data-a=leave]'); await b.until(() => R.players.length === 2); await c.until(() => R.players.length === 2); expect(await hostName(b)).toBe(next); expect(await hostName(c)).toBe(next);
+  await a.page.goto(`/${code}`); await a.until(() => R?.screen === 'lobby'); expect(await hostName(a)).toBe(next); await a.sees('to start the game');
+
+  // Five more players, then a ninth person. The names are enough for them: no phone is necessary.
+  const players = [...Array(6)].map((_, i) => ({ ...cast('e')[3], name: `extra${i}_e${test.info().repeatEachIndex}` }));
+  const asks = async (p) => { const x = await browser.newContext({ baseURL: test.info().project.use.baseURL }); await x.request.post('/api/import', { data: { name: p.name, exported: '2026-11-06T10:15:00Z', missing: null, films: p.films.map((f) => [f.title, f.year, f.rating, f.flag, f.heart]) } }); return (await x.request.post(`/api/rooms/${code}/join`, { data: {} })).status(); };
+  for (const p of players.slice(0, 5)) expect(await asks(p)).toBe(200);
+  expect(await asks(players[5])).toBe(409);
+  await b.until(() => R.players.length === 8); await b.sees('All 8 characters are in use');
+  const late = await phone(browser, 3); await late.page.goto(`/${code}`); await late.tap('[data-a=login]'); await late.page.locator('#user').fill(players[5].name); await late.tap('[data-a=dologin]'); await late.sees('This room is full');
+  for (const p of [...phones, late]) expect(p.errors).toEqual([]);
+});
+
+test('eight phones write at the same moment', async ({ browser }) => {
+  const all = await Promise.all([...Array(8)].map(async (_, i) => ({ http: (await browser.newContext({ baseURL: test.info().project.use.baseURL })).request, player: { ...cast('f')[i % 4], name: `same${i}_f${test.info().repeatEachIndex}` } }))), status = [];
+  const post = async (x, path, data = {}) => { const r = await x.http.post(`/api/${path}`, { data }); status.push(r.status()); return r.json(); };
+  for (let k = 0; k < 2; k++) await Promise.all(all.map((x) => post(x, 'import', { name: x.player.name, exported: '2026-11-06T10:15:00Z', missing: null, films: x.player.films.map((f) => [`${f.title} f`, f.year, f.rating, f.flag, f.heart]) })));
+  const { code } = await post(all[0], 'rooms');
+  await Promise.all(all.slice(1).map((x) => post(x, `rooms/${code}/join`)));
+  for (let k = 0; k < 10; k++) await Promise.all(all.map((x, i) => post(x, `rooms/${code}/head`, { head: (i + k) % 8 })));
+  const { players } = await post(all[0], `rooms/${code}/count`, { count: 15 });
+  expect(new Set(players.map((p) => p.head)).size).toBe(8); expect(new Set(status)).toEqual(new Set([200]));
+});

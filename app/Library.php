@@ -12,6 +12,8 @@ class Library
 {
     public const RATED_MINIMUM = 20;
 
+    private const ATTEMPTS = 5;   // MariaDB can stop one of two imports that run at the same moment: then try again
+
     /** Two entries are the same film when this key is the same. public/js/import.js has the same rule. */
     public static function key(string $title, ?int $year): string
     {
@@ -54,7 +56,7 @@ class Library
                 'ready' => true, 'missing' => null, 'exported_at' => $exported,
                 'feed_at' => null, 'added' => null, 'version' => $player->version + 1,
             ]);
-        });
+        }, self::ATTEMPTS);
     }
 
     /**
@@ -93,7 +95,7 @@ class Library
             $player->update(['feed_at' => now(), 'added' => $added, 'version' => $player->version + 1]);
 
             return $added;
-        });
+        }, self::ATTEMPTS);
     }
 
     /** Removes the player and the films that no other player has. */
@@ -103,7 +105,7 @@ class Library
             DB::table('player_film')->where('player_id', $player->id)->delete();
             $player->delete();
             DB::table('films')->whereNotIn('id', DB::table('player_film')->select('film_id'))->delete();
-        });
+        }, self::ATTEMPTS);
     }
 
     /** The films of one player, for the player's own eyes only. */

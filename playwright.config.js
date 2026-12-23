@@ -11,7 +11,7 @@ module.exports = defineConfig({
   webServer: [
     { command: 'node tests/e2e/stub.js', port: STUB, env: { STUB } },
     {
-      command: `touch database/phones.sqlite && php artisan migrate --force && cd public && exec php -S 127.0.0.1:${APP} ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`,
+      command: `touch database/phones.sqlite && php artisan migrate --force && php artisan cache:clear && cd public && exec php -S 127.0.0.1:${APP} ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`,
       url: `http://127.0.0.1:${APP}/api/me`, stdout: 'ignore', stderr: 'ignore',
       env: {
         APP_ENV: 'local', APP_KEY: 'base64:' + Buffer.alloc(32, 7).toString('base64'), APP_DEBUG: 'true', CACHE_STORE: 'file', SESSION_DRIVER: 'array', LOG_CHANNEL: 'daily',
