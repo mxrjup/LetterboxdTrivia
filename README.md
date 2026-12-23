@@ -1,8 +1,88 @@
-# Who rated this?
+<h1 align="center"><img src="docs/title.svg" alt="Who rated this?" width="100%"></h1>
 
-A film party game for 3 to 8 friends, each on their own phone or computer, in English or French. The questions come from the real Letterboxd data of the group: "Who gave this film half a star?"
+<p align="center">
+<b>A film party game for 3 to 8 friends.</b><br>
+Each friend plays on their own phone or computer. The questions come from the real Letterboxd data of the group.<br>
+Who gave this film half a star? Somebody in this room did.
+</p>
 
-Laravel (PHP) and MariaDB or SQLite. No build step, no queue, no WebSocket server: the phones ask the server for news about once per second.
+<p align="center">
+<a href="#how-a-game-works">How a game works</a> &nbsp;·&nbsp;
+<a href="#the-six-questions">The six questions</a> &nbsp;·&nbsp;
+<a href="#install">Install</a> &nbsp;·&nbsp;
+<a href="#put-it-online">Put it online</a> &nbsp;·&nbsp;
+<a href="#test">Test</a> &nbsp;·&nbsp;
+<a href="#privacy">Privacy</a>
+</p>
+
+<p align="center">
+<img src="docs/home.webp" alt="The home screen on a phone: create a game, or type a room code to join one" width="31%">
+<img src="docs/demo.gif" alt="One question on a phone: the player selects two friends and confirms. The answer appears, and the players move to their new places in the ranking." width="31%">
+<img src="docs/end.webp" alt="The end screen: lea_regarde wins with 21 points, and two players share place 3" width="31%">
+</p>
+
+## How a game works
+
+<table>
+<tr>
+<td width="33%"><img src="docs/summary.webp" alt="The import summary: 72 films, 54 ratings, 11 rewatches and 20 hearts"></td>
+<td width="33%"><img src="docs/lobby.webp" alt="The lobby: a room code, six players with their characters, and 10, 15 or 20 questions"></td>
+<td width="33%"><img src="docs/reveal.webp" alt="The reveal: the correct players, the vote of each player, and the points"></td>
+</tr>
+<tr>
+<td valign="top"><b>1. Bring your films.</b> Export your data from Letterboxd and select the ZIP file. You do this one time only. After that, "Update" reads your new diary entries.</td>
+<td valign="top"><b>2. Open a room.</b> Share the link or the 6 letters. Each player selects a character. The host selects 10, 15 or 20 questions.</td>
+<td valign="top"><b>3. Accuse your friends.</b> You have 30 seconds to vote. Then all screens show the answer, who voted for what, and the new ranking.</td>
+</tr>
+</table>
+
+If a phone locks, reloads or loses the network, the player comes back to the current question with the same score.
+
+## The six questions
+
+<table>
+<tr>
+<td width="33%"><img src="docs/q1.webp" alt="Who gave this film half a star?"></td>
+<td width="33%"><img src="docs/q2.webp" alt="Who has watched this film?"></td>
+<td width="33%"><img src="docs/q3.webp" alt="Who has watched this film more than once?"></td>
+</tr>
+<tr>
+<td align="center"><b>Who gave this rating?</b></td>
+<td align="center"><b>Who watched it?</b></td>
+<td align="center"><b>Who watched it again?</b></td>
+</tr>
+<tr>
+<td><img src="docs/q4.webp" alt="What rating did paulo give this film? Five large stars to select a rating"></td>
+<td><img src="docs/q5.webp" alt="They disagree on this film. Who liked it more, tomtom77 or ninaonfilm?"></td>
+<td><img src="docs/q6.webp" alt="Who gave this film a heart?"></td>
+</tr>
+<tr>
+<td align="center"><b>Guess a friend's rating</b></td>
+<td align="center"><b>Who liked it more?</b></td>
+<td align="center"><b>Who gave it a heart?</b></td>
+</tr>
+</table>
+
+| Question | Points |
+|---|---|
+| Rating, watched, watched again, heart | **+3** for each correct player that you select, **−2** for each wrong one |
+| Guess a friend's rating | **+3** for the nearest guess. The friend also gets **+3** if they remember their own rating exactly |
+| Who liked it more? | **+3** if correct, **−1** if wrong. The two players of the question do not vote |
+
+No vote gives 0 points. A total score can go below 0.
+
+## On a computer, and in French
+
+The same room can have phones and computers. Each player selects English or French on the home screen.
+
+<p align="center">
+<img src="docs/wide-q1.webp" alt="A question on a computer, in English" width="49%">
+<img src="docs/wide-reveal-fr.webp" alt="The reveal of the same question on a computer, in French" width="49%">
+</p>
+
+## Under the hood
+
+Laravel (PHP) and MariaDB or SQLite. No build step, no queue, no WebSocket server: the phones ask the server for news about once per second. The server controls the questions, the timer, the votes and the scores. Before the reveal, it never sends the answer or the vote of a different player to a phone.
 
 ## Install
 
@@ -37,7 +117,9 @@ PHP_CLI_SERVER_WORKERS=8 php artisan serve --host=0.0.0.0 --port=8000 --no-reloa
 
 If a phone cannot open the page, the firewall of the computer blocks port 8000 (on Ubuntu: `sudo ufw allow 8000/tcp`). Without the variable `PHP_CLI_SERVER_WORKERS`, PHP answers one phone at a time and the game is slow. Windows does not support this variable: use WSL there.
 
-## Put it online (Infomaniak web hosting, or any Apache with PHP and MariaDB)
+## Put it online
+
+These steps are for Infomaniak web hosting. The app also runs on any Apache with PHP and MariaDB.
 
 1. In the [Manager](https://manager.infomaniak.com), open the hosting, and the site. Set PHP 8.4. Install the free SSL certificate (Let's Encrypt).
 2. In "Databases", create a database and its user with all rights. Keep the server name (`....myd.infomaniak.com`), the database name, the user and the password.
@@ -86,4 +168,8 @@ The tests use invented players and invented TMDB and Letterboxd servers.
 
 There are no passwords: a person who knows a username can log in as that player. Use the app only with friends.
 
+## Credits
+
 This product uses the TMDB API but is not endorsed or certified by TMDB. The fonts Zilla Slab and Londrina Solid have the SIL Open Font License; fflate and Papa Parse have the MIT License.
+
+The players and the films in the pictures are invented, with one exception: the poster of "Attack of the 50 Foot Woman" (1958) is in the public domain, from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Attackofthe50ftwoman.jpg).
