@@ -3,7 +3,7 @@ const FR = {
   // home, log in
   'Create a game': 'Créer une partie', Join: 'Rejoindre', 'Room code': 'Code de la partie', '6 letters': '6 lettres', 'I played before': "J'ai déjà joué", 'My profile': 'Mon profil', Credits: 'Crédits', Back: 'Retour', Home: 'Accueil', Profile: 'Profil',
   'Type the 6 letters': 'Tape les 6 lettres', 'No room has this code': 'Aucune partie avec ce code', 'This room is full': 'Cette partie est complète', 'This room is closed': 'Cette partie est fermée',
-  'Welcome back': 'Te revoilà', 'You already imported your films on another phone. Your Letterboxd username is sufficient.': 'Tu as déjà importé tes films sur un autre téléphone. Ton pseudo Letterboxd suffit.',
+  'Welcome back': 'Te revoilà',
   'You already imported your films on another phone or computer. Your Letterboxd username is sufficient.': 'Tu as déjà importé tes films sur un autre téléphone ou ordinateur. Ton pseudo Letterboxd suffit.',
   'Letterboxd username': 'Pseudo Letterboxd', 'No player has this name': 'Personne ne porte ce nom', 'Check the spelling. If you never imported your films, do that first.': "Vérifie l'orthographe. Si tu n'as jamais importé tes films, commence par là.", 'Log in': 'Se connecter', 'I am new: import my films': 'Importer mes films',
   // import
