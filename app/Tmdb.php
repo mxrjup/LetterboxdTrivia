@@ -32,6 +32,12 @@ class Tmdb
         ])->all();
     }
 
+    /** For the check of the server: is the key correct, and does TMDB answer? */
+    public function answers(): bool
+    {
+        return Http::connectTimeout(4)->timeout(8)->get(config('services.tmdb.url').'/configuration', ['api_key' => config('services.tmdb.key')])->ok();
+    }
+
     /** @return array the films without a result, for a next search */
     private function search(array $films, bool $withYear): array
     {

@@ -16,3 +16,4 @@
 *.zip
 letterboxd-*
 /samples
+/composer.phar

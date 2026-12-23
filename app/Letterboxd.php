@@ -5,6 +5,7 @@ namespace App;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /** The public RSS feed of a player. It is the only thing that the app requests from Letterboxd. */
@@ -17,8 +18,14 @@ class Letterboxd
             $answer = Http::connectTimeout(4)->timeout(10)->withUserAgent('WhoRatedThis/1.0 (RSS reader)')
                 ->get(config('services.letterboxd.url').'/'.strtolower($username).'/rss/');
 
+            if (! $answer->ok()) {
+                Log::warning("Letterboxd answered {$answer->status()}");
+            }
+
             return $answer->ok() ? self::parse($answer->body()) : null;
-        } catch (ConnectionException) {
+        } catch (ConnectionException $e) {
+            Log::warning('Letterboxd did not answer: '.preg_replace('~ for https?://\S+~', '', $e->getMessage()));
+
             return null;
         }
     }

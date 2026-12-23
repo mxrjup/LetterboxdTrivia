@@ -8,7 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // InnoDB: two phones must be able to wait for each other, also if the host has a different standard.
         Schema::create('players', function (Blueprint $table) {
+            $table->engine('InnoDB');
             $table->id();
             $table->string('key', 15)->unique();          // the username in lower case
             $table->string('name', 15);                   // the username as Letterboxd shows it
@@ -22,6 +24,7 @@ return new class extends Migration
         });
 
         Schema::create('films', function (Blueprint $table) {
+            $table->engine('InnoDB');
             $table->id();
             $table->char('key', 32)->unique();            // hash of the normalized title and the year
             $table->string('title');
@@ -31,6 +34,7 @@ return new class extends Migration
         });
 
         Schema::create('player_film', function (Blueprint $table) {
+            $table->engine('InnoDB');
             $table->foreignId('player_id')->constrained()->cascadeOnDelete();
             $table->foreignId('film_id')->constrained()->cascadeOnDelete();
             $table->unsignedTinyInteger('rating')->nullable(); // half stars, 1 to 10. null: watched, not rated
@@ -42,6 +46,7 @@ return new class extends Migration
 
         // Temporary: a room goes away after 30 minutes without activity.
         Schema::create('rooms', function (Blueprint $table) {
+            $table->engine('InnoDB');
             $table->char('code', 6)->primary();
             $table->longText('state');
             $table->unsignedBigInteger('active_at')->index(); // milliseconds
