@@ -8,14 +8,19 @@ use App\Library;
 use App\Models\Player;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 class PlayerController extends Controller
 {
     /** The page of the full app, with the player that this phone remembers. */
-    public function page(Request $request): Response
+    public function page(Request $request): Response|RedirectResponse
     {
+        // Online, only https: with http, the phone does not send its cookie, and the player seems to be logged out.
+        if (app()->isProduction() && ! $request->secure()) {
+            return redirect()->secure($request->path());
+        }
         $player = $this->player($request);
 
         return $this->remember(response()->view('app', ['account' => $this->account($player)['player']])->header('Cache-Control', 'no-store'), $player);

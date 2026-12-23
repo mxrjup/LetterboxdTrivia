@@ -216,4 +216,13 @@ class GameTest extends TestCase
         $this->look($outsider)->assertStatus(410);
         $this->act($outsider, 'select', ['i' => 0, 'value' => [1]])->assertStatus(410);
     }
+
+    public function test_online_the_page_uses_https_only(): void
+    {
+        $this->get('http://game.test/KWXPTR')->assertOk();
+        $this->app['env'] = 'production';
+        $this->get('http://game.test/KWXPTR')->assertRedirect('https://game.test/KWXPTR');
+        $this->get('http://game.test/')->assertRedirect('https://game.test');
+        $this->get('https://game.test/KWXPTR')->assertOk();
+    }
 }
