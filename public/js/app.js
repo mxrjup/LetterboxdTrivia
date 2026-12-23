@@ -1,5 +1,8 @@
 // The screens and what the buttons do. The look is the approved prototype; the state comes from the server.
-const DATA = 'https://letterboxd.com/settings/data/', LIMIT = 30;
+const PAGE = 'letterboxd.com/settings/data/', LIMIT = 30;
+// On Android, the Letterboxd app takes this link, and it has no export. In Chrome, an intent that names Chrome stays in the browser. iOS never sends /settings to the app.
+const CHROME = /Android.* Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|EdgA|OPR|; wv/.test(navigator.userAgent);
+const DATA = CHROME ? `intent://${PAGE}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent('https://' + PAGE)};end` : `https://${PAGE}`;
 const app = document.getElementById('app'), el = (id) => document.getElementById(id);
 const put = (id, x) => { const e = el(id); if (e && e.now !== x) { e.now = x; e.innerHTML = x; } };
 
@@ -123,7 +126,7 @@ addEventListener('popstate', (e) => {
 const myHead = () => ME ? [...ME.name].reduce((s, c) => s + c.charCodeAt(0), 0) % 8 : 0;   // the app does not save a character: the name gives one
 const logo = () => `<h1 aria-label="Who rated this?" style="margin:4px -4px 0;position:relative">${fit('WHO', 200, 5, 210)}${fit('RATED', 200, 8, 300, 'margin:3px 0 0 26px')}${fit('THIS?', 200, 11, 262, 'margin:3px 0 0 104px')}</h1>`;
 const between = (a, b) => `<div style="display:flex;justify-content:space-between;align-items:center">${a}${b}</div>`;
-const steps = [['Open Letterboxd', t('Log in there if it asks you.', 16, 500, 3) + `<div style="margin-top:8px">${small('Open the data page', DATA)}</div>`], ['Tap &quot;Export your data&quot;', t('Your phone saves a ZIP file. Do not open it.', 16, 500, 3)], ['Come back and select the ZIP', t('On iPhone, look in Files, then Downloads. On Android, look in Downloads.', 16, 500, 3)]];
+const steps = [['Open Letterboxd', t('Log in there if it asks you.', 16, 500, 3) + `<div style="margin-top:8px">${small('Open the data page', DATA)}</div>` + t('Does the Letterboxd app open? It has no export. Copy the link and paste it in your browser.', 16, 500, 12) + `<div id="copy" style="margin-top:8px">${small('Copy the link', 'copy')}</div>`], ['Tap &quot;Export your data&quot;', t('Your phone saves a ZIP file. Do not open it.', 16, 500, 3)], ['Come back and select the ZIP', t('On iPhone, look in Files, then Downloads. On Android, look in Downloads.', 16, 500, 3)]];
 const section = (a, b, c) => `<div style="border-top:2px solid #000;padding:14px 0 16px">${h(a, 21, 0, 'h2')}${t(b, 16, 500, 3)}<div style="margin-top:10px">${c}</div></div>`;
 const meTop = () => `${back('Home', 'home')}<div style="display:flex;align-items:center;gap:10px;margin-top:4px"><span style="flex:none">${face(myHead(), 'calm', 96)}</span><h1 aria-label="${ME.name}" style="margin:0">${fit(ME.name.toUpperCase(), 60, 7, 256)}</h1></div>`;
 const number = (x, l, k) => `<div><div style="height:58px;display:flex;align-items:flex-end">${tile(String(x), 52, k)}</div>${t(l, 18, 700, 4)}</div>`;
@@ -370,6 +373,11 @@ const DO = {
   togame: async () => { await account('GET', 'me'); if (ME?.room) enter(ME.room); else goHome(); },
   wipe: async () => { const r = await account('DELETE', 'me'); if (r.status === 409) return DO.profile(); ME = null; goHome(); },
   leave: () => { fetch(`/api/rooms/${S.code}/leave`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); goHome(); },
+  copy: async () => {
+    let x = 'Copied. Paste it in your browser';
+    try { await navigator.clipboard.writeText(`https://${PAGE}`); } catch { x = PAGE; }
+    put('copy', small(x, 'copy'));
+  },
   share: async () => {
     const url = `${location.origin}/${R.code}`, say = (x) => { S.shared = x; put('share', small(x, 'share')); };
     if (navigator.share) { try { await navigator.share({ title: 'Who rated this?', text: `Room code: ${R.code}`, url }); } catch { /* closed */ } return; }

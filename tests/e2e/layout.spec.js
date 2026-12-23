@@ -101,3 +101,23 @@ test('the stars follow the finger, and a vote can change until it is confirmed',
   await page.locator('[data-a="pick:0"]').tap(); await page.locator('[data-a=confirm]').tap();
   await expect(page.locator('[data-a="pick:3"]')).toBeDisabled(); expect(await selected()).toBe('0');
 });
+
+test('the link to the export stays in the browser, and the player can copy it', async ({ browser }, info) => {
+  const web = 'https://letterboxd.com/settings/data/', chrome = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
+  const agents = [[chrome, /^intent:\/\/letterboxd\.com\/settings\/data\/#Intent;scheme=https;package=com\.android\.chrome;/], [chrome.replace(' Chrome', ' SamsungBrowser/29.0 Chrome'), web], ['Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0', web],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1', web]];
+  for (const [k, [width, height]] of SIZES.entries()) {
+    const [userAgent, href] = agents[k % 4], context = await browser.newContext({ userAgent, viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, permissions: k === 1 ? [] : ['clipboard-read', 'clipboard-write'] }), page = await context.newPage();
+    if (k === 1) await page.addInitScript(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refused')); });
+    await page.goto('/'); await page.locator('[data-a=create]').tap();
+    await expect(page.getByText('Open the data page')).toHaveAttribute('href', href);
+    const places = () => page.evaluate(() => [...document.querySelectorAll('#app h1, #app h2, #app p, #app button, #app a, #app li')].map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round).join(); }).join('\n'));
+    expect(await page.evaluate(problems)).toEqual([]);
+    const button = page.locator('[data-a=copy]'); await button.scrollIntoViewIfNeeded(); await page.screenshot({ path: info.outputPath(`import-${width}.png`), fullPage: true });
+    const before = await places(); await button.tap();
+    await expect(button).toHaveText(k === 1 ? 'letterboxd.com/settings/data/' : 'Copied. Paste it in your browser');
+    if (k !== 1) expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(web);
+    expect(await places()).toBe(before); expect(await page.evaluate(problems)).toEqual([]);
+    await context.close();
+  }
+});
