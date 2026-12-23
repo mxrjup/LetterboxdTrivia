@@ -1,0 +1,28 @@
+{
+    "name": "mxrjup/letterboxd-trivia",
+    "type": "project",
+    "description": "Who rated this? A film quiz for a group of friends, made from their own Letterboxd data.",
+    "require": {
+        "php": "^8.3",
+        "laravel/framework": "^13.17"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.27",
+        "nunomaduro/collision": "^8.6",
+        "phpunit/phpunit": "^12.5.12"
+    },
+    "autoload": { "psr-4": { "App\\": "app/" } },
+    "autoload-dev": { "psr-4": { "Tests\\": "tests/" } },
+    "scripts": {
+        "post-autoload-dump": [
+            "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+            "@php artisan package:discover --ansi"
+        ]
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "platform": { "php": "8.3.0" },
+        "preferred-install": "dist",
+        "sort-packages": true
+    }
+}

@@ -1,0 +1,18 @@
+.env
+.env.*
+!.env.example
+/.phpunit.cache
+/.phpunit.result.cache
+/node_modules
+/vendor
+/test-results
+/database/*.sqlite*
+*.log
+.DS_Store
+/.idea
+/.vscode
+
+# A real Letterboxd export must never be in the repository.
+*.zip
+letterboxd-*
+/samples
