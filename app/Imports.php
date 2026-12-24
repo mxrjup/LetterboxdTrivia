@@ -21,7 +21,7 @@ class Imports
 
     private const SILENT = 5;         // minutes without a sign of the worker
 
-    private const BLOCKED = 30;       // minutes without a request after Letterboxd blocked one
+    private const BLOCKED = 5;        // minutes without a request after Letterboxd blocked one
 
     /** Puts a username in the queue. An import of the same username that is not finished stays as it is. */
     public function start(string $name): array

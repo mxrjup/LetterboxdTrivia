@@ -145,7 +145,7 @@ function reason() {                                                 // title, wh
   const more = HALF - S.job.rated;
   if (few()) return [_('You need 20 rated films'), _('Rate {0} on Letterboxd. Then come back and try again.', _(more === 1 ? '{0} more film' : '{0} more films', more))];
   if (S.job.error === 'not_found') return [_('No Letterboxd member has this name'), _('Check the spelling. Your username is in the address of your profile: {0}', `letterboxd.com/<b>${_('username')}</b>`)];
-  return [_('We cannot get your films now'), _('Letterboxd does not answer. Nothing is wrong with your account. Try again later.')];
+  return [_('We cannot get your films now'), _(byFile() ? 'Letterboxd does not answer. Nothing is wrong with your account. Try again in 5 minutes.' : 'Letterboxd does not answer. Nothing is wrong with your account. Try again later.')];
 }
 const has = () => check(_('Watched films'), S.job.films) + check(_('Ratings'), _('{0} of {1}', S.job.rated, HALF), false);
 const before = () => S.after === 'profile' ? [_('Profile'), 'profile'] : [_('Back'), 'home'];

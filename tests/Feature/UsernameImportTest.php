@@ -104,7 +104,9 @@ class UsernameImportTest extends TestCase
         $this->getJson('/api/imports/second')->assertJson(['state' => 'failed', 'error' => 'blocked']);
         $this->ask('third')->assertExactJson(['state' => 'failed', 'error' => 'blocked']);
         $this->worker('next')->assertNoContent();
-        $this->travel(31)->minutes();
+        $this->travel(4)->minutes();
+        $this->ask('third')->assertJson(['error' => 'blocked']);
+        $this->travel(2)->minutes();
         $this->worker('next');
         $this->ask('third')->assertJson(['state' => 'queued']);
     }

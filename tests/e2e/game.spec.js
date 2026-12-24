@@ -177,10 +177,10 @@ test('Letterboxd does not answer: the file is the second way, on a computer only
   const { zip, fileName } = require('../fixtures/zip.js'), name = `down_${RUN}${test.info().repeatEachIndex}`, player = { ...cast('j')[0], name };
   const p = await phone(browser, 0); await p.page.goto('/'); await p.tap('[data-a=create]');
   await p.type('nobody_here'); await p.sees('No Letterboxd member has this name'); await expect(p.page.locator('#app')).not.toContainText('Letterboxd file');
-  await p.type(name); await p.sees('You must do this on a computer'); await expect(p.page.locator('[data-a=file]')).toHaveCount(0);
+  await p.type(name); await p.sees('Try again in 5 minutes.'); await p.sees('You must do this on a computer'); await expect(p.page.locator('[data-a=file]')).toHaveCount(0);
 
   const a = await phone(browser, 0, PC), select = (file, buffer) => a.page.locator('#file').setInputFiles({ name: file, mimeType: 'application/zip', buffer: Buffer.from(buffer) });
-  await a.page.goto('/'); await a.tap('[data-a=create]'); await a.type(name); await a.tap('[data-a=file]'); await a.sees('Drop your ZIP file here');
+  await a.page.goto('/'); await a.tap('[data-a=create]'); await a.type(name); await a.tap('[data-a=file]'); await a.sees('Drop your ZIP file here'); await a.sees('Or try the normal import again in 5 minutes');
   await expect(a.page.locator('#app a')).toHaveAttribute('href', 'https://letterboxd.com/settings/data/');
   await select('photos.zip', 'hello'); await a.sees('This is not a Letterboxd export');
   await select('few.zip', zip({ ...player, films: player.films.map((f, i) => ({ ...f, rating: i < 12 ? 5 : null })) })); await a.sees('Your file has 12 of 20');
