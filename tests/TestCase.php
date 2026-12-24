@@ -38,6 +38,8 @@ abstract class TestCase extends BaseTestCase
             $player = Player::create(['key' => strtolower($name), 'name' => $name])->refresh();
             app(Library::class)->replace($player, array_map(fn ($f) => array_combine(['title', 'year', 'rating', 'rewatch', 'heart'], $f), $films), CarbonImmutable::parse('2026-11-06 10:15'));
 
+            $player->update(['feed_at' => now()]);   // no RSS update when they join
+
             return $player;
         }, array_slice(array_keys(self::invented()), 0, $count), array_slice(self::invented(), 0, $count));
     }

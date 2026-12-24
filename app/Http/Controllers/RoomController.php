@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Game\Picker;
 use App\Game\Room;
+use App\Letterboxd;
 use App\Models\Player;
 use App\Tmdb;
 use Illuminate\Http\JsonResponse;
@@ -24,6 +25,7 @@ class RoomController extends Controller
 
     private function enter(Player $player, string $code): JsonResponse
     {
+        $this->catchUp($player);
         $now = $this->rooms->now();
         $in = false;
         $room = $this->rooms->change($code, function (Room $room) use ($player, $now, &$in) {
@@ -39,6 +41,16 @@ class RoomController extends Controller
         $player->update(['room' => $code]);
 
         return $this->view($room, $player, $now);
+    }
+
+    /** A player who comes back after 24 hours gets the new entries of their RSS feed. If there is no answer, the saved library is used. */
+    private function catchUp(Player $player): void
+    {
+        $last = max($player->exported_at, $player->feed_at);
+        // The cache key: if Letterboxd does not answer, a reload of the page must not wait for it again.
+        if ($player->ready && $last < now()->subDay() && Cache::add("feed:$player->id", true, 600) && $entries = app(Letterboxd::class)->feed($player->name)) {
+            $this->library->addFeed($player, $entries);
+        }
     }
 
     /** Each phone asks this about once per second. */

@@ -8,6 +8,7 @@ use App\Models\Player;
 use App\RoomStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -97,6 +98,28 @@ class GameTest extends TestCase
         $this->act($this->players[0], 'start')->assertJsonMissingPath('starting');
         $this->act($new, 'leave');
         $this->act($this->players[0], 'start')->assertJsonPath('starting', true);
+    }
+
+    public function test_a_player_who_comes_back_after_24_hours_gets_their_new_films(): void
+    {
+        $player = $this->players[0];
+        $join = fn () => $this->phone($player)->postJson("/api/rooms/$this->code/join")->assertOk();
+        $item = '<item><pubDate>'.now()->toRssString().'</pubDate><letterboxd:filmTitle>Brand new</letterboxd:filmTitle><letterboxd:filmYear>2026</letterboxd:filmYear></item>';
+        Http::fake(['https://letterboxd.com/*' => Http::sequence()->pushFailedConnection()
+            ->push("<rss xmlns:letterboxd=\"https://letterboxd.com\"><channel>$item</channel></rss>")]);
+        $player->update(['feed_at' => now()->subHours(23)]);
+        $join();
+        Http::assertNothingSent();
+
+        $player->update(['feed_at' => now()->subHours(25)]);
+        $join();   // no answer: the player comes in with the saved library, and a reload does not ask again
+        $join();
+        $this->assertDatabaseMissing('films', ['title' => 'Brand new']);
+        $this->travel(11)->minutes();
+        $join();
+        $join();
+        $this->assertDatabaseHas('films', ['title' => 'Brand new']);
+        Http::assertSentCount(2);
     }
 
     public function test_too_few_shared_films(): void

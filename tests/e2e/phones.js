@@ -15,7 +15,7 @@ async function phone(browser, k = 0, { computer = false, lang } = {}) {
   me.state = () => page.evaluate(() => R && { ...R, sel: G?.sel, conf: G?.conf, names: L.map((p) => p.name) });
   me.until = (f, arg, timeout = 45_000) => page.waitForFunction(f, arg, { timeout, polling: 50 });
   me.choose = async (button, name, buffer) => { const [chooser] = await Promise.all([page.waitForEvent('filechooser'), me.tap(button)]); await chooser.setFiles({ name, mimeType: 'application/zip', buffer: Buffer.from(buffer) }); };
-  me.importZip = async (player) => { await me.choose('[data-a=select]', fileName(player.name), zip(player)); await me.tap('[data-a=saved]'); };
+  me.importZip = async (player) => { await me.choose('[data-a=select]', fileName(player.name).replace(/\d{4}-.*-utc/, `${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}-utc`), zip(player)); await me.tap('[data-a=saved]'); };
   return me;
 }
 
