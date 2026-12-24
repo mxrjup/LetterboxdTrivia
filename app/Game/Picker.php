@@ -51,7 +51,7 @@ final class Picker
         }
 
         $questions = [];
-        $types = array_fill(1, 6, 0);
+        $types = array_fill_keys(Question::TYPES, 0);
         $guess = $versus = array_fill_keys($this->ids, 0);   // how many times each player was selected
         $singles = 0;
 
@@ -90,7 +90,7 @@ final class Picker
             $types = [];
             foreach ($pool as $film => $_) {
                 $types += $this->possible[$film];
-                if (count($types) === 6) {
+                if (count($types) === count(Question::TYPES)) {
                     break;
                 }
             }

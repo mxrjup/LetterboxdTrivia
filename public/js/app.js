@@ -213,7 +213,7 @@ function question() {
   const top = f.img ? `<div style="display:flex;gap:16px">${poster(f, 196)}<div class="soft" style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:8px"><div>${tm}</div><div style="overflow-wrap:break-word">${title(f.t)}<div style="font-size:19px;font-weight:500;margin-top:6px">${f.y}</div></div><div style="font-size:16px;font-weight:500">${pos}</div></div></div>`
     : `<div class="soft" style="display:flex;justify-content:space-between;align-items:flex-start"><div>${tm}</div><div style="font-size:16px;font-weight:500">${pos}</div></div><div class="soft" style="background:#fff;margin-top:14px;padding:26px 20px 24px;clip-path:${CUTS[1]}">${h(esc(f.t), 40)}${t(f.y, 24, 500, 10)}</div>`;
   const big8 = n() > 6, ans = grid(range0().map((i) => strip(i, P[i], headOf(i), sel.includes(i), G.absent.includes(i), big8 ? 64 : 72, big8 ? 56 : 70)).join(''), big8 ? 7 : 9, big8 ? 8 : 14);
-  const text = { 1: () => ask2(_('Who gave this film'), starWords(G.v) + _('?')), 2: () => ask2(_('Who has watched'), _('THIS FILM?')), 3: () => ask2(_('Who has watched this film'), _('MORE THAN ONCE?')), 6: () => ask2(_('Who gave this film'), _('A HEART?'), '', 300) }[G.type];
+  const text = { 1: () => ask2(_('Who gave this film'), starWords(G.v) + _('?')), 2: () => ask2(_('Who has watched'), _('THIS FILM?')), 6: () => ask2(_('Who gave this film'), _('A HEART?'), '', 300) }[G.type];
   let body;
   if (G.type === 4) {
     const r = sel[0] || 0, me = G.who === 0;
@@ -230,7 +230,7 @@ function question() {
 }
 
 // ---------- reveal
-const several = () => [1, 2, 3, 6].includes(G.type);                 // the answer is a list of players
+const several = () => [1, 2, 6].includes(G.type);                 // the answer is a list of players
 function voted(i, z) {                                              // what this player did. z = the sizes for the phone or for the computer
   const v = G.votes[i], good = (y) => several() ? G.ans.includes(y) : y === G.ans, l = [].concat(v);
   if (G.absent.includes(i)) return _('can come back at any time');
@@ -248,10 +248,10 @@ function told() {                                                   // the words
   if (!Object.values(G.votes).some((v) => v && v.some((x) => G.ans.includes(x)))) {
     // after #: the French verb is different for he or she, you, they, and you with a friend
     const have = c > 1 || me ? 'have' : 'has', who = c > 2 ? 'they' : c === 2 ? (me ? 'both' : 'they') : me ? 'you' : 'one';
-    const line = _(({ 2: `${have} watched this film.`, 3: `${have} watched it more than once.` }[G.type] || 'gave this film {0}.') + `#${who}`, what);
+    const line = _((G.type === 2 ? `${have} watched this film.` : 'gave this film {0}.') + `#${who}`, what);
     return { c, head: _('Nobody found it'), line: c > 2 ? `${plural(c, 'player')} ${line}` : line };
   }
-  const head = { 1: c > 2 ? _('{0} players gave it {1}', c, what) : _('{0} came from', what.charAt(0).toUpperCase() + what.slice(1)), 2: c === 1 ? _('Only one player watched it') : _('{0} players watched it', c), 3: c > 2 ? _('{0} players watched it more than once', c) : _('Watched more than once by'), 6: c > 2 ? _('{0} players gave it a heart', c) : c === 2 ? _('The hearts came from') : _('The heart came from') };
+  const head = { 1: c > 2 ? _('{0} players gave it {1}', c, what) : _('{0} came from', what.charAt(0).toUpperCase() + what.slice(1)), 2: c === 1 ? _('Only one player watched it') : _('{0} players watched it', c), 6: c > 2 ? _('{0} players gave it a heart', c) : c === 2 ? _('The hearts came from') : _('The heart came from') };
   return { c, found: true, head: head[G.type] };
 }
 const SMALL = { guess: '0 6px 0 5px', star: 15, gap: 3, heads: [31, 27, 19] };

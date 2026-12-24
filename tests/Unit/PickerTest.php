@@ -45,14 +45,13 @@ class PickerTest extends TestCase
                 $seen[$q['type']] = true;
                 $this->assertGreaterThan(1, count($film), 'films that two or more players watched come first');
                 $this->assertTrue($k < 2 || ! ($questions[$k - 1]['type'] === $q['type'] && $questions[$k - 2]['type'] === $q['type']), 'not three times in a row');
-                if (in_array($q['type'], [1, 2, 3, 6])) {
+                if (in_array($q['type'], [1, 2, 6])) {
                     $this->assertNotEmpty($q['answer']);
                     $this->assertLessThan(count($ids), count($q['answer']));
                 }
                 match ($q['type']) {
                     Question::RATING => $this->assertSame(array_keys(array_filter($film, fn ($p) => $p['rating'] === $q['v'])), $q['answer']),
                     Question::WATCHED => $this->assertSame(array_keys($film), $q['answer']),
-                    Question::AGAIN => $this->assertSame(array_keys(array_filter($film, fn ($p) => $p['rewatch'])), $q['answer']),
                     Question::HEART => $this->assertSame(array_keys(array_filter($film, fn ($p) => $p['heart'])), $q['answer']),
                     Question::GUESS => $this->assertSame($film[$q['who']]['rating'], $q['answer']),
                     Question::VERSUS => $this->assertGreaterThanOrEqual(4, $film[$q['answer']]['rating'] - $film[current(array_diff($q['pair'], [$q['answer']]))]['rating']),
@@ -66,7 +65,7 @@ class PickerTest extends TestCase
             $this->assertLessThanOrEqual(2, max($versus) - min($versus), 'question 5 too');
         }
         ksort($seen);
-        $this->assertSame([1, 2, 3, 4, 5, 6], array_keys($seen), 'all types are used');
+        $this->assertSame(Question::TYPES, array_keys($seen), 'all types are used');
     }
 
     private static function film(int ...$viewers): array

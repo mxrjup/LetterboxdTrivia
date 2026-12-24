@@ -5,7 +5,7 @@ const { phone, cast, lobby } = require('./phones.js');
 const did = (p, film) => p.films.find((f) => f.title === film.title && f.year === film.year);
 function truth(g, people, ids) {
   const facts = people.map((p) => did(p, g.film)), who = (f) => ids.filter((_, i) => facts[i] && f(facts[i]));
-  return { 1: () => who((f) => f.rating === g.v), 2: () => who(() => true), 3: () => who((f) => f.flag || f.entries > 1), 6: () => who((f) => f.heart), 4: () => facts[ids.indexOf(g.who)].rating,
+  return { 1: () => who((f) => f.rating === g.v), 2: () => who(() => true), 6: () => who((f) => f.heart), 4: () => facts[ids.indexOf(g.who)].rating,
     5: () => { const [a, b] = g.pair, r = (x) => facts[ids.indexOf(x)].rating; expect(Math.abs(r(a) - r(b))).toBeGreaterThanOrEqual(4); return r(a) > r(b) ? a : b; } }[g.type]();
 }
 const sorted = (x) => Array.isArray(x) ? [...x].sort((a, b) => a - b) : x;

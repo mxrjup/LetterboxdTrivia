@@ -16,14 +16,14 @@ function states() {
   list['end guest'] = room(8, { screen: 'end', host: 2, ranking: rank([1, 41, 30, 22, 22, 9, 0, -14]) });
 
   const POSTER = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750"><rect width="500" height="750" fill="#246"/></svg>')}`;
-  const vote = { 1: [1, 2, 3, 4, 5, 6, 7, 8], 2: [2, 3], 3: [4], 4: 7, 5: 1, 6: [1, 2, 3, 4, 5] }, right = { 1: [1, 2], 2: [2, 3, 4, 5, 6, 7], 3: [1], 4: 7, 5: 1, 6: [3, 4, 5] };
+  const vote = { 1: [1, 2, 3, 4, 5, 6, 7, 8], 2: [2, 3], 4: 7, 5: 1, 6: [1, 2, 3, 4, 5] }, right = { 1: [1, 2], 2: [2, 3, 4, 5, 6, 7], 4: 7, 5: 1, 6: [3, 4, 5] };
   const game = (name, type, phase, x = {}, r = {}) => {
     const voters = type === 5 ? ALL.slice(2) : ALL, base = { i: 18, total: 20, phase, ends: Date.now() + 14_000, paused: null, film: { title: LONG, year: 1964, poster: POSTER }, type, absent: [], ...(type === 1 ? { v: 9 } : type === 4 ? { who: 2 } : type === 5 ? { pair: [1, 2] } : {}) };
     const votes = Object.fromEntries(voters.map((id) => [id, id === 8 ? null : vote[type]]));
     const more = phase === 'question' ? { voters, confirmed: [2, 3], selected: null, done: false } : { answer: right[type], unrated: type === 1 ? [7, 8] : undefined, ratings: type === 5 ? { 1: 9, 2: 2 } : {}, votes, points: Object.fromEntries(voters.map((id, k) => [id, [3, -13, 0][k % 3]])), here: ALL, continued: [2], before: ALL, ranking: rank([41, 38, 30, 22, 22, 9, 0, -14]) };
     list[name] = room(8, { screen: 'game', ...r, game: { ...base, ...more, ...x } });
   };
-  for (const type of [1, 2, 3, 4, 5, 6]) { game(`question ${type}`, type, 'question'); game(`reveal ${type}`, type, 'reveal'); }
+  for (const type of [1, 2, 4, 5, 6]) { game(`question ${type}`, type, 'question'); game(`reveal ${type}`, type, 'reveal'); }
   const plain = { film: { title: LONG, year: null, poster: null } };
   game('question no poster', 6, 'question', plain); game('reveal no poster', 1, 'reveal', plain); game('question confirmed', 1, 'question', { selected: [2], done: true });
   game('question paused', 1, 'question', { paused: 12_000, absent: [1, 2, 3, 4, 5, 6, 7].map((x) => x + 1) }); game('question paused 5', 5, 'question', { paused: 12_000, absent: [3, 4, 5, 6, 7, 8] }); game('reveal paused', 2, 'reveal', { paused: 9_000, absent: [2, 3, 4, 5, 6, 7, 8] });

@@ -8,7 +8,7 @@ Who gave this film half a star? Somebody in this room did.
 
 <p align="center">
 <a href="#how-a-game-works">How a game works</a> &nbsp;·&nbsp;
-<a href="#the-six-questions">The six questions</a> &nbsp;·&nbsp;
+<a href="#the-five-questions">The five questions</a> &nbsp;·&nbsp;
 <a href="#install">Install</a> &nbsp;·&nbsp;
 <a href="#put-it-online">Put it online</a> &nbsp;·&nbsp;
 <a href="#test">Test</a> &nbsp;·&nbsp;
@@ -38,34 +38,32 @@ Who gave this film half a star? Somebody in this room did.
 
 If a phone locks, reloads or loses the network, the player comes back to the current question with the same score.
 
-## The six questions
+## The five questions
 
 <table>
 <tr>
 <td width="33%"><img src="docs/q1.webp" alt="Who gave this film half a star?"></td>
 <td width="33%"><img src="docs/q2.webp" alt="Who has watched this film?"></td>
-<td width="33%"><img src="docs/q3.webp" alt="Who has watched this film more than once?"></td>
+<td width="33%"><img src="docs/q6.webp" alt="Who gave this film a heart?"></td>
 </tr>
 <tr>
 <td align="center"><b>Who gave this rating?</b></td>
 <td align="center"><b>Who watched it?</b></td>
-<td align="center"><b>Who watched it again?</b></td>
+<td align="center"><b>Who gave it a heart?</b></td>
 </tr>
 <tr>
 <td><img src="docs/q4.webp" alt="What rating did paulo give this film? Five large stars to select a rating"></td>
 <td><img src="docs/q5.webp" alt="They disagree on this film. Who liked it more, tomtom77 or ninaonfilm?"></td>
-<td><img src="docs/q6.webp" alt="Who gave this film a heart?"></td>
 </tr>
 <tr>
 <td align="center"><b>Guess a friend's rating</b></td>
 <td align="center"><b>Who liked it more?</b></td>
-<td align="center"><b>Who gave it a heart?</b></td>
 </tr>
 </table>
 
 | Question | Points |
 |---|---|
-| Rating, watched, watched again, heart | **+3** for each correct player that you select, **−2** for each wrong one |
+| Rating, watched, heart | **+3** for each correct player that you select, **−2** for each wrong one |
 | Guess a friend's rating | **+3** for the nearest guess. The friend also gets **+3** if they remember their own rating exactly |
 | Who liked it more? | **+3** if correct, **−1** if wrong. The two players of the question do not vote |
 

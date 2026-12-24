@@ -68,7 +68,7 @@ const WIDE = (() => {
       top = ask(still ? _('You and {0} disagree.', P[b]) : _('They disagree on this film.'), _('WHO LIKED IT MORE?'));
       body = `<div style="position:relative;height:310px">${duo(0, a, you(a), headOf(a), sel[0] === a, still)}${duo(1, b, you(b), headOf(b), sel[0] === b, still)}</div>`;
     } else {
-      top = { 1: () => ask(_('Who gave this film'), starWords(G.v) + _('?')), 2: () => ask(_('Who has watched'), _('THIS FILM?')), 3: () => ask(_('Who has watched this film'), _('MORE THAN ONCE?')), 6: () => ask(_('Who gave this film'), _('A HEART?')) }[G.type]();
+      top = { 1: () => ask(_('Who gave this film'), starWords(G.v) + _('?')), 2: () => ask(_('Who has watched'), _('THIS FILM?')), 6: () => ask(_('Who gave this film'), _('A HEART?')) }[G.type]();
       const H = N > 6 ? 78 : N > 4 ? 104 : 140, fw = N > 6 ? 68 : N > 4 ? 90 : 122;
       body = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:${N > 6 ? 9 : 14}px 14px">${range(N).map((i) => strip(i, P[i], headOf(i), sel.includes(i), G.absent.includes(i), H, fw)).join('')}</div>`;
     }

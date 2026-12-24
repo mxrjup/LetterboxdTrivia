@@ -157,7 +157,7 @@ class GameTest extends TestCase
                 $this->act($player, 'continue', ['i' => $game['i']]);
             }
         }
-        $this->assertCount(6, $types, 'all question types were tested');
+        $this->assertCount(count(Question::TYPES), $types, 'all question types were tested');
         $end = $this->look($this->players[0])->assertJsonPath('screen', 'end')->json('ranking');
         $this->assertCount(4, $end);
 

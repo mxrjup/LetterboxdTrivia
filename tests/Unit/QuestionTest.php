@@ -6,7 +6,7 @@ use App\Game\Question;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** The six question types and each points rule. */
+/** The five question types and each points rule. */
 class QuestionTest extends TestCase
 {
     private const GROUP = [1, 2, 3, 4];
@@ -26,12 +26,6 @@ class QuestionTest extends TestCase
     {
         $q = Question::possible([1 => self::did(9), 3 => self::did()], self::GROUP);
         $this->assertSame([1, 3], $q[Question::WATCHED][0]['answer']);
-    }
-
-    public function test_type_3_who_watched_it_again(): void
-    {
-        $q = Question::possible([1 => self::did(9, rewatch: true), 3 => self::did()], self::GROUP);
-        $this->assertSame([1], $q[Question::AGAIN][0]['answer']);
     }
 
     public function test_type_4_guess_a_rating(): void
@@ -72,7 +66,7 @@ class QuestionTest extends TestCase
 
         return [
             '+3 each correct, -2 each wrong, 0 for no vote' => [$some, [1 => [2, 3], 2 => [2, 4], 3 => [1, 3], 4 => null], [1 => 1, 2 => 6, 3 => -4, 4 => 0]],
-            'the same points for types 2, 3 and 6' => [['type' => Question::HEART] + $some, [1 => [4]], [1 => 3]],
+            'the same points for types 2 and 6' => [['type' => Question::HEART] + $some, [1 => [4]], [1 => 3]],
             'the nearest guess and an exact memory' => [$guess, [1 => 4, 2 => 5, 3 => 8], [1 => 3, 2 => 3, 3 => 0]],
             'the selected player is wrong: 0' => [$guess, [1 => 5, 2 => 6, 3 => 8], [1 => 0, 2 => 3, 3 => 0]],
             'the selected player is not in the comparison' => [$guess, [1 => 4, 2 => 9, 3 => 10], [1 => 3, 2 => 3, 3 => 0]],

@@ -3,7 +3,7 @@
 namespace App\Game;
 
 /**
- * The six questions: who can vote, what is correct, and how many points a vote gives.
+ * The five questions: who can vote, what is correct, and how many points a vote gives.
  * A question is an array: type, film, answer, and v (rating), who (one player) or pair (two players).
  * Ratings are in half stars, 1 to 10. No storage and no screen code here.
  */
@@ -13,13 +13,13 @@ final class Question
 
     public const WATCHED = 2;   // Who watched it?
 
-    public const AGAIN = 3;     // Who watched it again?
-
-    public const GUESS = 4;     // Guess a friend's rating
+    public const GUESS = 4;     // Guess a friend's rating. Number 3 was "Who watched it again?"; it does not exist any more
 
     public const VERSUS = 5;    // Who liked it more?
 
     public const HEART = 6;     // Who gave it a heart?
+
+    public const TYPES = [self::RATING, self::WATCHED, self::GUESS, self::VERSUS, self::HEART];
 
     public const GAP = 4;       // question 5: the ratings differ by 2 stars or more
 
@@ -45,7 +45,6 @@ final class Question
         }
         foreach ([
             self::WATCHED => array_keys($film),
-            self::AGAIN => array_keys(array_filter($film, fn ($p) => $p['rewatch'])),
             self::HEART => array_keys(array_filter($film, fn ($p) => $p['heart'])),
         ] as $type => $answer) {
             if ($some($answer)) {
