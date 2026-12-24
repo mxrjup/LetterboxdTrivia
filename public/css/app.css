@@ -22,7 +22,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,label:focus-within{outl
 .home .foot{position:relative}
 .tail{margin:0 -16px;padding:0 16px 14px;display:flex;flex-direction:column;gap:10px}.foot:has(+.tail){padding-bottom:10px}.foot:empty{padding:7px 0 0}
 .tight .foot{padding-block:8px;gap:4px}.tight .foot .big{height:56px}.tight .tail{padding-bottom:8px}.tight .tail .small{height:46px}
-.big{display:flex;align-items:center;justify-content:center;width:100%;height:62px;border:0;background:#000;color:#fff;clip-path:polygon(0 6%,99% 0,100% 95%,1% 100%);font:400 31px 'Londrina Solid',sans-serif;letter-spacing:.5px}
+.big{display:flex;align-items:center;justify-content:center;width:100%;height:62px;border:0;background:#000;color:#fff;clip-path:polygon(0 6%,99% 0,100% 95%,1% 100%);font:400 31px 'Londrina Solid',sans-serif;letter-spacing:.5px;text-decoration:none}
 .small{display:flex;align-items:center;justify-content:center;width:100%;height:52px;border:0;background:#fff;color:#000;clip-path:polygon(0 0,99% 7%,100% 100%,1% 94%);font-weight:700;font-size:19px;text-decoration:none}
 .small.inv{background:#000;color:#fff}.join .small{height:56px}
 .link{border:0;background:none;padding:0;color:#000;font-weight:700;font-size:17px;display:inline-flex;align-items:center;min-height:44px;text-decoration:underline}
@@ -43,3 +43,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,label:focus-within{outl
 @media (prefers-reduced-motion:reduce){.mv,.ar{animation:none}}
 .still .mv,.still .ar{animation:none}
 .long li{content-visibility:auto;contain-intrinsic-size:auto 54px}
+/* The help: a round button on the home screen, and a sheet of paper over the page. The button is small, so it has a hidden edge that a finger can touch. */
+#dot{position:absolute;z-index:1;top:31px;right:134px;width:23px;border:0;padding:0;background:none}#dot::after{content:'';position:absolute;inset:-11px}#dot svg{display:block;transform:rotate(-7deg)}
+html:has(#help[open]){overflow:hidden}
+#help{width:366px;max-width:none;max-height:calc(100svh/var(--z) - 24px);margin:auto;padding:0;border:0;background:none;color:#000;zoom:var(--z);overflow:hidden;clip-path:polygon(0 .6%,99% 0,100% 99.2%,1% 100%)}
+#help[open]{display:flex}#help::backdrop{background:rgba(0,0,0,.65)}
+.sheet{background:#fff;padding:20px 18px 22px;overflow-y:auto;overscroll-behavior:contain}
+#help form{position:sticky;top:0;z-index:1;height:0}#help button{position:absolute;top:-6px;right:-4px;width:50px;height:50px;border:0;padding:0;background:#000;clip-path:polygon(6% 0,100% 5%,94% 100%,0 93%);display:flex;align-items:center;justify-content:center}
+#help h2{margin:0 0 0 -3px}#help ol,#help ul{list-style:none;margin:0;padding:0}
+#help ol>li{display:grid;grid-template-columns:44px 1fr;gap:10px;margin-top:14px}
+.score{margin-top:18px;background:#000;color:#fff;padding:13px 16px 14px;clip-path:polygon(0 2%,99% 0,100% 97%,1% 100%)}
+.score li{display:flex;justify-content:space-between;gap:12px;font-size:17px;font-weight:500;margin-top:5px}.score b{white-space:nowrap}

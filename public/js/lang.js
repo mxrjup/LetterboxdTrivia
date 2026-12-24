@@ -1,5 +1,13 @@
 // English is in the code. Here is the French for each English text. {0} is a value. After # is a note for a different French text: it is never shown.
 const FR = {
+  // help and the page for a wrong address
+  'How to play': 'Comment jouer', 'HOW TO PLAY': 'COMMENT JOUER', Close: 'Fermer', 'A film game for 3 to 8 friends. The questions come from your own Letterboxd films and ratings.': 'Un jeu de films pour 3 à 8 amis. Les questions viennent de vos films et de vos notes Letterboxd.',
+  'Bring your films': 'Apporte tes films', 'Type your Letterboxd username once. You need at least 20 rated films.': 'Tape ton pseudo Letterboxd, une seule fois. Il te faut au moins 20 films notés.',
+  'Meet in a room': 'Retrouvez-vous', 'One player creates a game and shares the link or the 6 letters. The others join.': 'Un joueur crée une partie et partage le lien ou les 6 lettres. Les autres le rejoignent.',
+  'Accuse your friends': 'Accuse tes amis', 'A film appears with a question, such as &quot;Who gave this film half a star?&quot;. You have 30 seconds to vote.': 'Un film apparaît avec une question, comme « Qui a mis une demi-étoile à ce film ? ». Tu as 30 secondes pour voter.',
+  'See who was right': 'Découvre la réponse', 'All screens show the answer, the votes and the points. The best score at the end wins.': 'Tous les écrans montrent la réponse, les votes et les points. Le meilleur score gagne à la fin.',
+  Points: 'Points', 'Each correct friend': 'Chaque ami bien trouvé', 'Each wrong friend': 'Chaque ami accusé à tort', 'Nearest guess of a rating': 'Note la plus proche', 'Who liked it more?': 'Qui a préféré le film ?', '+3 or −1': '+3 ou −1',
+  'Who lost': 'Qui a perdu', 'THIS PAGE?': 'CETTE PAGE ?', 'Nobody found it. The address is wrong, or the page does not exist any more.': "Personne ne l'a trouvée. L'adresse est fausse, ou la page n'existe plus.", 'Back to the home page': "Retour à l'accueil",
   // home
   'Create a game': 'Créer une partie', Join: 'Rejoindre', 'Room code': 'Code de la partie', '6 letters': '6 lettres', 'I played before': "J'ai déjà joué", 'My profile': 'Mon profil', Credits: 'Crédits', Back: 'Retour', Home: 'Accueil', Profile: 'Profil',
   'Type the 6 letters': 'Tape les 6 lettres', 'No room has this code': 'Aucune partie avec ce code', 'This room is full': 'Cette partie est complète', 'This room is closed': 'Cette partie est fermée',
