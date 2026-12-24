@@ -100,24 +100,30 @@ class GameTest extends TestCase
         $this->act($this->players[0], 'start')->assertJsonPath('starting', true);
     }
 
-    public function test_a_player_who_comes_back_after_24_hours_gets_their_new_films(): void
+    public function test_a_player_who_starts_a_new_game_24_hours_after_the_last_one_gets_their_new_films(): void
     {
         $player = $this->players[0];
-        $join = fn () => $this->phone($player)->postJson("/api/rooms/$this->code/join")->assertOk();
-        $item = '<item><pubDate>'.now()->toRssString().'</pubDate><letterboxd:filmTitle>Brand new</letterboxd:filmTitle><letterboxd:filmYear>2026</letterboxd:filmYear></item>';
+        $enter = fn () => $this->phone($player)->postJson('/api/rooms')->assertOk();
+        $item = '<item><pubDate>'.now()->addDay()->toRssString().'</pubDate><letterboxd:filmTitle>Brand new</letterboxd:filmTitle><letterboxd:filmYear>2026</letterboxd:filmYear></item>';
         Http::fake(['https://letterboxd.com/*' => Http::sequence()->pushFailedConnection()
             ->push("<rss xmlns:letterboxd=\"https://letterboxd.com\"><channel>$item</channel></rss>")]);
-        $player->update(['feed_at' => now()->subHours(23)]);
-        $join();
+        $this->start();
+        $this->assertSame(4, Player::where('played_at', '>', now()->subMinute())->count(), 'the game counts for all its players');
+
+        $this->travel(23)->hours();
+        $enter();
+        $this->phone($player)->getJson('/api/me');
         Http::assertNothingSent();
 
-        $player->update(['feed_at' => now()->subHours(25)]);
-        $join();   // no answer: the player comes in with the saved library, and a reload does not ask again
-        $join();
+        $this->travel(1)->hours();
+        $this->phone($player)->getJson('/api/me');   // only to open the app is not a game
+        Http::assertNothingSent();
+        $enter();   // no answer: the player comes in with the saved library, and a reload does not ask again
+        $enter();
         $this->assertDatabaseMissing('films', ['title' => 'Brand new']);
         $this->travel(11)->minutes();
-        $join();
-        $join();
+        $enter();
+        $enter();
         $this->assertDatabaseHas('films', ['title' => 'Brand new']);
         Http::assertSentCount(2);
     }

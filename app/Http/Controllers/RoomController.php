@@ -43,10 +43,10 @@ class RoomController extends Controller
         return $this->view($room, $player, $now);
     }
 
-    /** A player who comes back after 24 hours gets the new entries of their RSS feed. If there is no answer, the saved library is used. */
+    /** A player who enters a room 24 hours or more after their last game gets the new entries of their RSS feed. If there is no answer, the saved library is used. */
     private function catchUp(Player $player): void
     {
-        $last = max($player->exported_at, $player->feed_at);
+        $last = $player->played_at ?? $player->exported_at;   // before the first game: since the import
         // The cache key: if Letterboxd does not answer, a reload of the page must not wait for it again.
         if ($player->ready && $last < now()->subDay() && Cache::add("feed:$player->id", true, 600) && $entries = app(Letterboxd::class)->feed($player->name)) {
             $this->library->addFeed($player, $entries);
@@ -96,6 +96,9 @@ class RoomController extends Controller
         }
         if ($action !== 'look' || $room->s !== $before) {
             $room = $this->rooms->change($code, $step) ?? abort(404);
+        }
+        if ($start && $room->s['game']) {
+            Player::whereIn('id', $start['ids'])->update(['played_at' => now()]);
         }
         if ($action === 'leave') {
             $player->update(['room' => null]);
