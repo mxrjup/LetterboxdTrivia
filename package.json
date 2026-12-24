@@ -2,7 +2,7 @@
   "private": true,
   "description": "Only for the tests. The app itself needs no build step.",
   "scripts": {
-    "test:import": "node --test tests/js/*.test.js",
+    "test:french": "node --test tests/js/*.test.js",
     "test:phones": "playwright test"
   },
   "devDependencies": {

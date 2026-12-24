@@ -2,7 +2,6 @@
 
 namespace App;
 
-use App\Models\Player;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -96,7 +95,7 @@ class Imports
         $this->running($name) && $this->change($name, ['state' => 'failed', 'error' => $error]);
     }
 
-    /** @param  list<array{title: string, year: ?int, rating: ?int, rewatch: bool, heart: bool}>  $films */
+    /** @param  list<array{title: string, year: ?int, rating: ?int, heart: bool}>  $films */
     public function finish(string $name, array $films, Library $library): void
     {
         if (! $row = $this->running($name)) {
@@ -108,10 +107,8 @@ class Imports
 
             return;
         }
-        $player = Player::firstOrCreate(['key' => $row->key], ['name' => $name])->refresh();
-        $player->update(['name' => $name]);   // as Letterboxd writes it
         // The time of the start: the RSS update adds what the player did while the worker was reading.
-        $library->replace($player, $films, CarbonImmutable::parse($row->started_at, 'UTC'));
+        $library->replace($name, $films, CarbonImmutable::parse($row->started_at, 'UTC'));
         $this->change($name, ['state' => 'done'] + $counts);
     }
 

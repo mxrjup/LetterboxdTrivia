@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { phone, cast, lobby } = require('./phones.js');
+const { phone, cast, lobby, importFilms } = require('./phones.js');
 
 // The correct answer and the points, calculated a second time from the invented players, without the code of the app.
 const did = (p, film) => p.films.find((f) => f.title === film.title && f.year === film.year);
@@ -85,28 +85,21 @@ for (const [k, [title, kinds]] of [['four phones', []], ['four computers', [PC, 
   const { film } = (await phones[1].state()).game; expect(films.has(`${film.title}|${film.year}`)).toBe(false);
 });
 
-test('a computer: drop the file, copy the link, change the size of the window; and the language', async ({ browser }) => {
-  const [player, other] = cast('i'), a = await phone(browser, 0, PC), { zip, fileName } = require('../fixtures/zip.js');
+test('a computer: import, copy the link, change the size of the window; and the language', async ({ browser }) => {
+  const [player, other] = cast('i'), a = await phone(browser, 0, PC);
   await a.context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const drop = (name, bytes) => a.page.evaluate(([name, bytes]) => {
-    const d = new DataTransfer(), send = (type) => document.dispatchEvent(new DragEvent(type, { dataTransfer: d, bubbles: true, cancelable: true })); d.items.add(new File([new Uint8Array(bytes)], name));
-    send('dragover'); const over = !!document.querySelector('#drop.over'); send('drop'); return over;
-  }, [name, [...bytes]]);
   await a.page.goto('/'); await expect(a.page.locator('html')).toHaveAttribute('lang', 'en');
-  await drop(fileName(player.name), zip(player)); await expect(a.page.locator('[data-a=create]')).toBeVisible();   // not an import page: nothing occurs
   await a.tap('[data-a="lang:fr"]'); await expect(a.page.locator('[data-a=create]')).toHaveText('Créer une partie'); await expect(a.page.locator('html')).toHaveAttribute('lang', 'fr');
   await a.page.reload(); await expect(a.page.locator('[data-a=create]')).toHaveText('Créer une partie');
   await a.tap('[data-a="lang:en"]'); await expect(a.page.locator('[data-a=create]')).toHaveText('Create a game');
-  await a.tap('[data-a=create]'); expect(await drop('<img src=x onerror=alert(1)>.jpg', [1, 2])).toBe(true); await a.sees('This is not a Letterboxd export'); await expect(a.page.locator('#app img')).toHaveCount(0);
-  await drop('letterboxd.zip', [1, 2]); await a.sees('This is not a Letterboxd export');
-  await a.tap('[data-a=import]'); await drop(fileName(player.name), zip(player)); await a.sees('To play on your phone, log in there with this username.'); await a.tap('[data-a=saved]');
+  await a.tap('[data-a=create]'); await a.type(player.name); await a.sees('To play on your phone, type this username there.'); await a.tap('[data-a=mine]');
   await a.until(() => R?.screen === 'lobby'); await a.tap('[data-a=share]'); await a.sees('Link copied. Send it to your friends');
   const link = await a.page.evaluate(() => navigator.clipboard.readText()), { code } = await a.state(); expect(new URL(link).pathname).toBe(`/${code}`);
 
   // The same player continues on a phone with the username only, in French. The computer and two friends are in the same room.
   const friends = [await phone(browser, 1, FR), await phone(browser, 2)], people = [other, cast('i')[2]];
-  for (const [k, p] of friends.entries()) { await p.page.goto(link); await p.tap('[data-a=join]'); await p.importZip(people[k]); await p.until(() => R?.screen === 'lobby'); }
-  const mine = await phone(browser, 3, FR); await mine.page.goto(link); await mine.tap('[data-a=login]'); await mine.page.locator('#user').fill(player.name); await mine.tap('[data-a=dologin]'); await mine.until(() => R?.screen === 'lobby');
+  for (const [k, p] of friends.entries()) { await p.page.goto(link); await p.tap('[data-a=join]'); await p.importFilms(people[k]); await p.until(() => R?.screen === 'lobby'); }
+  const mine = await phone(browser, 3, FR); await mine.page.goto(link); await mine.tap('[data-a=name]'); await mine.importFilms(player); await mine.until(() => R?.screen === 'lobby');
   expect((await mine.state()).me).toBe((await a.state()).me);
   await a.until(() => R.players.length === 3); await a.tap('[data-a=start]'); await friends[0].until(() => R.game?.phase === 'question');
 
@@ -136,20 +129,21 @@ test('a phone loses the network, comes back, and the game waits only for connect
   // The front page brings a player back to the running game. A fourth person waits.
   await b.page.goto('/'); await b.until(() => R?.game);
   const d = await phone(browser, 3); await d.page.goto('/'); await d.tap('[data-a=join]'); await d.sees('Type the 6 letters');
-  await d.page.locator('#code').fill(url.slice(-6).toLowerCase()); await d.tap('[data-a=join]'); await d.importZip(cast('b')[3]); await d.sees('The game started without you');
+  await d.page.locator('#code').fill(url.slice(-6).toLowerCase()); await d.tap('[data-a=join]'); await d.importFilms(cast('b')[3]); await d.sees('The game started without you');
   for (const p of [...phones, d]) expect(p.errors).toEqual([]);
 });
 
-test('profile, library, update from RSS, second phone and delete', async ({ browser }) => {
+test('profile, library, update, second phone and delete', async ({ browser }) => {
   const { phones, people, code } = await lobby(browser, 'c', 3), [a, b] = phones, [me] = people;
-  const second = await phone(browser, 2); await second.page.goto('/'); await second.tap('[data-a=login]');
-  await second.page.locator('#user').fill('nobody_here'); await second.tap('[data-a=dologin]'); await second.sees('No player has this name');
-  await second.page.locator('#user').fill(me.name.toUpperCase()); await second.tap('[data-a=dologin]'); await second.tap('[data-a=profile]');
-  await second.sees(`${me.films.length} films, ${me.films.filter((f) => f.rating).length} ratings`); await second.sees('No update until now.');
-  await second.tap('[data-a=update]'); await second.sees('1 film added.'); await second.sees(`${me.films.length + 1} films`);
+  const second = await phone(browser, 2); await second.page.goto('/'); await second.tap('[data-a=name]');
+  await second.type('nobody_here'); await second.sees('No Letterboxd member has this name');
+  await second.importFilms({ name: me.name.toUpperCase() }); await second.tap('[data-a=profile]');
+  await second.sees(`${me.films.length} films, ${me.films.filter((f) => f.rating).length} ratings`); await second.sees('You can do this again tomorrow at'); await expect(second.page.locator('[data-a=update]')).toBeDisabled();
+  // The server also refuses it: the profile stays.
+  await second.page.evaluate(() => DO.update()); await second.page.waitForTimeout(500); await second.sees('You can do this again tomorrow at');
 
-  await second.tap('[data-a=library]'); await expect(second.page.locator('#app li')).toHaveCount(me.films.length + 1);
-  await expect(second.page.locator('#app li', { hasText: 'A Brand New Film' })).toHaveCount(1); await expect(second.page.locator('#app li', { hasText: 'Not rated' })).toHaveCount(me.films.filter((f) => !f.rating).length);
+  await second.tap('[data-a=library]'); await expect(second.page.locator('#app li')).toHaveCount(me.films.length);
+  await expect(second.page.locator('#app li', { hasText: 'Not rated' })).toHaveCount(me.films.filter((f) => !f.rating).length);
   await second.page.goBack(); await second.tap('[data-a=library]');
 
   await a.tap('[data-a=start]'); await b.until(() => R.game);
@@ -157,22 +151,25 @@ test('profile, library, update from RSS, second phone and delete', async ({ brow
   await second.tap('[data-a=togame]'); await second.until(() => R?.game); expect((await second.state()).code).toBe(code);
 
   // A player who is not in a game deletes everything.
-  const d = await phone(browser, 1), gone = { ...cast('c')[3], name: 'goodbye_c' }; await d.page.goto('/'); await d.tap('[data-a=login]'); await d.tap('[data-a=import]'); await d.importZip(gone);
-  await d.tap('[data-a=profile]'); await d.tap('[data-a=delete]'); await d.tap('[data-a=wipe]'); await expect(d.page.locator('[data-a=login]')).toBeVisible();
-  await d.page.reload(); await d.tap('[data-a=login]'); await d.page.locator('#user').fill('goodbye_c'); await d.tap('[data-a=dologin]'); await d.sees('No player has this name');
+  const d = await phone(browser, 1), gone = { ...cast('c')[3], name: 'goodbye_c' }; await d.page.goto('/'); await d.tap('[data-a=name]'); await d.importFilms(gone);
+  await d.tap('[data-a=profile]'); await d.tap('[data-a=delete]'); await d.tap('[data-a=wipe]'); await expect(d.page.locator('[data-a=name]')).toBeVisible();
+  await d.page.reload(); await expect(d.page.locator('[data-a=name]')).toBeVisible(); expect((await d.context.request.get('/api/imports/goodbye_c')).status()).toBe(404);
   for (const p of [...phones, second, d]) expect(p.errors).toEqual([]);
 });
 
-test('wrong files, and the friends see who is not ready', async ({ browser }) => {
-  const { phones, code } = await lobby(browser, 'd', 3), [a] = phones, d = await phone(browser, 1), late = cast('d')[3];
+test('the import: wrong names, few ratings, a reload, cancel, and a different person', async ({ browser }) => {
+  const { phones, code } = await lobby(browser, 'd', 3), d = await phone(browser, 1), late = cast('d')[3], slow = `slow_d${test.info().repeatEachIndex}`;
   await d.page.goto(`/${code}`); await expect(d.page.locator('#code')).toHaveValue(code); await d.tap('[data-a=join]');
-  await d.choose('[data-a=select]', '<img src=x onerror=alert(1)>.zip', 'no zip'); await d.sees('This is not a Letterboxd export'); await d.sees('<img src=x onerror=alert(1)>.zip');
-  const { zip, fileName } = require('../fixtures/zip.js'), few = { ...late, films: late.films.map((f, i) => ({ ...f, rating: i < 12 ? 6 : null })) };
-  await d.choose('[data-a=select]', fileName(late.name), zip(few)); await d.sees('Something is missing'); await d.sees('12 of 20'); await d.sees('Rate 8 more films');
-  await a.sees('ratings missing'); await a.sees('1 player is not ready');
-  await d.page.reload(); await d.sees('Get your films from Letterboxd');
-  await d.importZip(late); await d.until(() => R?.screen === 'lobby'); await a.sees('Start the game');
-  await d.tap('[data-a=leave]'); await a.until(() => R.players.length === 3, null, 5000);
+  await d.type('<img src=x onerror=alert(1)>'); await d.sees('No Letterboxd member has this name'); await expect(d.page.locator('#app img')).toHaveCount(0); await expect(d.page.locator('#user')).toHaveValue('<img src=x onerror=alert(1)>');
+  await d.type('few_d'); await d.sees('You need 20 rated films'); await d.sees('12 of 20'); await d.sees('8 more films');
+  await d.tap('[data-a=home]'); await d.tap('[data-a=join]');
+
+  await d.type(slow); await d.sees('We get the films of'); await d.sees('2 of 5'); await d.page.reload(); await d.sees('3 of 5');   // the import continued
+  await d.tap('[data-a=cancel]'); await expect(d.page.locator('#user')).toHaveValue(slow);
+  await d.tap('[data-a=films]'); await d.sees('These are the films of', 30_000); await d.page.reload(); await d.sees('These are the films of');
+  await d.tap('[data-a=notme]'); await expect(d.page.locator('#user')).toHaveValue(''); expect(await d.page.evaluate(() => ME)).toBe(null);
+  await d.importFilms(late); await d.until(() => R?.screen === 'lobby'); expect((await d.state()).code).toBe(code); expect((await d.state()).names[0]).toBe(late.name);
+  await d.tap('[data-a=leave]'); await phones[0].until(() => R.players.length === 3, null, 5000);
   for (const p of [...phones, d]) expect(p.errors).toEqual([]);
 });
 
@@ -186,18 +183,18 @@ test('the host leaves and comes back, and a full room', async ({ browser }) => {
 
   // Five more players, then a ninth person. The names are enough for them: no phone is necessary.
   const players = [...Array(6)].map((_, i) => ({ ...cast('e')[3], name: `extra${i}_e${test.info().repeatEachIndex}` }));
-  const asks = async (p) => { const x = await browser.newContext({ baseURL: test.info().project.use.baseURL }); await x.request.post('/api/import', { data: { name: p.name, exported: '2026-11-06T10:15:00Z', missing: null, films: p.films.map((f) => [f.title, f.year, f.rating, f.flag, f.heart]) } }); return (await x.request.post(`/api/rooms/${code}/join`, { data: {} })).status(); };
+  const asks = async (p) => { const x = await browser.newContext({ baseURL: test.info().project.use.baseURL }); await importFilms(x.request, p.name); return (await x.request.post(`/api/rooms/${code}/join`, { data: {} })).status(); };
   for (const p of players.slice(0, 5)) expect(await asks(p)).toBe(200);
   expect(await asks(players[5])).toBe(409);
   await b.until(() => R.players.length === 8); await b.sees('All 8 characters are in use');
-  const late = await phone(browser, 3); await late.page.goto(`/${code}`); await late.tap('[data-a=login]'); await late.page.locator('#user').fill(players[5].name); await late.tap('[data-a=dologin]'); await late.sees('This room is full');
+  const late = await phone(browser, 3); await late.page.goto(`/${code}`); await late.tap('[data-a=name]'); await late.importFilms(players[5]); await late.sees('This room is full');
   for (const p of [...phones, late]) expect(p.errors).toEqual([]);
 });
 
 test('eight phones write at the same moment', async ({ browser }) => {
   const all = await Promise.all([...Array(8)].map(async (_, i) => ({ http: (await browser.newContext({ baseURL: test.info().project.use.baseURL })).request, player: { ...cast('f')[i % 4], name: `same${i}_f${test.info().repeatEachIndex}` } }))), status = [];
   const post = async (x, path, data = {}) => { const r = await x.http.post(`/api/${path}`, { data }); status.push(r.status()); return r.json(); };
-  for (let k = 0; k < 2; k++) await Promise.all(all.map((x) => post(x, 'import', { name: x.player.name, exported: '2026-11-06T10:15:00Z', missing: null, films: x.player.films.map((f) => [`${f.title} f`, f.year, f.rating, f.flag, f.heart]) })));
+  await Promise.all(all.map((x) => importFilms(x.http, x.player.name)));
   const { code } = await post(all[0], 'rooms');
   await Promise.all(all.slice(1).map((x) => post(x, `rooms/${code}/join`)));
   for (let k = 0; k < 10; k++) await Promise.all(all.map((x, i) => post(x, `rooms/${code}/head`, { head: (i + k) % 8 })));

@@ -18,7 +18,7 @@ class PickerTest extends TestCase
         foreach (range(1, 400) as $film) {
             foreach (range(1, 8) as $id) {
                 if (mt_rand(0, 9) < 3) {
-                    $large[$film][$id] = ['rating' => mt_rand(0, 9) ? mt_rand(1, 10) : null, 'rewatch' => ! mt_rand(0, 6), 'heart' => ! mt_rand(0, 4)];
+                    $large[$film][$id] = ['rating' => mt_rand(0, 9) ? mt_rand(1, 10) : null, 'heart' => ! mt_rand(0, 4)];
                 }
             }
         }
@@ -70,7 +70,7 @@ class PickerTest extends TestCase
 
     private static function film(int ...$viewers): array
     {
-        return array_fill_keys($viewers, ['rating' => null, 'rewatch' => false, 'heart' => false]);
+        return array_fill_keys($viewers, ['rating' => null, 'heart' => false]);
     }
 
     public function test_films_with_one_viewer_are_at_most_half(): void

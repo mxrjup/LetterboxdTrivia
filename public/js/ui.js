@@ -3,7 +3,7 @@ const HEADSET = ['lea', 'tom', 'paulo', 'nina', 'captain', 'zoe', 'rex', 'ida'];
 const COLOR = ['Yellow', 'Green', 'Orange', 'Purple', 'Pink', 'Blue', 'Red', 'Teal'];
 const rng = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const range = (n) => [...Array(n).keys()];
-const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);   // film titles and file names are not our text
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);   // film titles and typed names are not our text
 // One paper switch, as for the number of questions.
 const languages = () => `<div id="lang" role="group" aria-label="Language, langue">${[['en', 'EN', 'English'], ['fr', 'FR', 'Fran\u00e7ais']].map(([l, x, name], k) => `<button type="button" class="num${(l === 'fr') === FRENCH ? ' on' : ''}" data-a="lang:${l}" lang="${l}" aria-label="${name}" aria-pressed="${(l === 'fr') === FRENCH}" style="clip-path:${CUTS[k]}">${x}</button>`).join('')}</div>`;
 const br = (n) => n.replace(/_/g, '_<wbr>');
@@ -49,7 +49,7 @@ const t = (x, size = 17, w = 500, mt = 0, s = '') => `<p style="margin:${mt}px 0
 const h = (x, size = 30, mt = 0, tag = 'h1') => `<${tag} style="margin:${mt}px 0 0;font-size:${size}px;line-height:1.02;letter-spacing:-.6px;font-weight:700">${x}</${tag}>`;
 const lett = (x, maxH = 84, seed = 3, mt = 0, tag = 'span') => `<${tag} aria-label="${x}" style="display:block;margin:${mt}px -4px 0">${fit(x, maxH, seed, 366)}</${tag}>`;
 const big = (x, a, id = '') => `<button type="button" class="big" ${id && `id="${id}"`} data-a="${a}">${x}</button>`;
-const small = (x, a, inv) => /^(https|intent):/.test(a) ? `<a class="small" href="${a}" target="_blank" rel="noopener">${x}</a>` : `<button type="button" class="small${inv ? ' inv' : ''}" data-a="${a}">${x}</button>`;
+const small = (x, a, inv) => `<button type="button" class="small${inv ? ' inv' : ''}" data-a="${a}">${x}</button>`;
 const link = (x, a) => `<button type="button" class="link" data-a="${a}">${x}</button>`;
 const back = (x, a) => `<button type="button" class="link" style="gap:6px;margin-top:-8px" data-a="${a}"><svg aria-hidden="true" width="12" height="18" viewBox="0 0 12 18"><path d="M10 2 3 9l7 7" fill="none" stroke="#000" stroke-width="4"/></svg>${x}</button>`;
 const tail = (x) => `</div><div class="tail">${x}`;                    // below the footer, visible at the end of the scroll
@@ -63,7 +63,6 @@ const cross = (s) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox
 const OK = '<svg aria-hidden="true" width="22" height="20" viewBox="0 0 22 20" style="flex:none"><path d="M2 10 9 17 20 2" fill="none" stroke="currentColor" stroke-width="5"/></svg>';
 const NO = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex:none"><path d="M2 2 18 18M17 1 3 19" stroke="currentColor" stroke-width="5"/></svg>';
 const HEART = '<svg role="img" aria-label="' + _('heart') + '" width="19" height="18" viewBox="0 0 20 19"><path d="M10 18 1 9C-1 4 4-1 9 3l1 2 2-2c5-4 9 1 7 6Z" fill="#000"/></svg>';
-const AGAIN = '<svg role="img" aria-label="' + _('watched again') + '" width="19" height="19" viewBox="0 0 20 20"><path d="M16.500 12A7 7 0 1 1 15 5" fill="none" stroke="#000" stroke-width="3"/><path d="M11 7h8V0Z" fill="#000"/></svg>';
 const check = (a, b, ok = true) => `<li style="display:flex;align-items:center;gap:12px;min-height:50px;border-top:2px solid #000;font-size:18px"><span style="width:24px">${ok === true ? OK : ok === false ? NO : ''}</span><b style="flex:1">${a}</b><span style="font-weight:500;text-align:right">${b}</span></li>`;
 const list = (x, mt = 20) => `<ul style="list-style:none;margin:${mt}px 0 0;padding:0;border-bottom:2px solid #000">${x}</ul>`;
 

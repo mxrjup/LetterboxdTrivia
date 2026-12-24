@@ -25,12 +25,12 @@ Who gave this film half a star? Somebody in this room did.
 
 <table>
 <tr>
-<td width="33%"><img src="docs/summary.webp" alt="The import summary: 72 films, 54 ratings, 11 rewatches and 20 hearts"></td>
+<td width="33%"><img src="docs/summary.webp" alt="The import on a phone: 72 films, 66 ratings and 15 hearts, and the player is ready to play"></td>
 <td width="33%"><img src="docs/lobby.webp" alt="The lobby: a room code, six players with their characters, and 10, 15 or 20 questions"></td>
 <td width="33%"><img src="docs/reveal.webp" alt="The reveal: the correct players, the vote of each player, and the points"></td>
 </tr>
 <tr>
-<td valign="top"><b>1. Bring your films.</b> Export your data from Letterboxd and select the ZIP file. You do this one time only. After that, "Update" reads your new diary entries.</td>
+<td valign="top"><b>1. Bring your films.</b> Type your Letterboxd username. The app reads your public film list. You do this one time only: the phone remembers you.</td>
 <td valign="top"><b>2. Open a room.</b> Share the link or the 6 letters. Each player selects a character. The host selects 10, 15 or 20 questions.</td>
 <td valign="top"><b>3. Accuse your friends.</b> You have 30 seconds to vote. Then all screens show the answer, who voted for what, and the new ranking.</td>
 </tr>
@@ -80,7 +80,17 @@ The same room can have phones and computers. Each player selects English or Fren
 
 ## Under the hood
 
-Laravel (PHP) and MariaDB or SQLite. No build step, no queue, no WebSocket server: the phones ask the server for news about once per second. The server controls the questions, the timer, the votes and the scores. Before the reveal, it never sends the answer or the vote of a different player to a phone.
+Laravel (PHP) and MariaDB or SQLite. No build step, no WebSocket server: the phones ask the server for news about once per second. The server controls the questions, the timer, the votes and the scores. Before the reveal, it never sends the answer or the vote of a different player to a phone.
+
+### How the films arrive
+
+1. A player types a username. The app writes it in the table `imports`.
+2. A small program on a different server, the worker (in a private repository), asks the app for the next username. It reads the public film pages one after the other and sends the films back. The app never calls the worker, so the worker needs no open port.
+3. The app saves the films. This library is the copy that all games use: Letterboxd is not asked again.
+
+Two things change a library later. "Update" in the profile reads all films again, at most once in 24 hours, and the old library stays until the new one is complete. And when a player creates or joins a game 24 hours or more after their last game, the app reads their public RSS feed and adds the new films.
+
+The app and the worker have the same secret, `WORKER_KEY`. Without a worker, new players see "We cannot get your films now", and all players with a library can play.
 
 ## Install
 
@@ -127,7 +137,7 @@ These steps are for Infomaniak web hosting. The app also runs on any Apache with
    cd ~/sites && git clone https://github.com/mxrjup/LetterboxdTrivia.git who-rated-this && bash who-rated-this/deploy.sh
    ```
 
-   The script asks for the values of step 2 and for the TMDB key. It writes them in `.env` on the server, installs the app, and checks PHP, the database, TMDB and the Letterboxd feed.
+   The script asks for the values of step 2 and for the TMDB key. It writes them in `.env` on the server with a new `WORKER_KEY`, installs the app, and checks PHP, the database, TMDB and the Letterboxd feed. Give the worker the same key: `grep WORKER_KEY .env`.
 4. In the advanced settings of the site, change its folder to `/sites/who-rated-this/public`. The site is online now. Never use the folder `who-rated-this` itself.
 
 To update the app later, run `bash ~/sites/who-rated-this/deploy.sh` again. To run only the checks: `php artisan check USERNAME`. Errors are in `storage/logs/`. No cron job is necessary.
@@ -137,18 +147,18 @@ To update the app later, run `bash ~/sites/who-rated-this/deploy.sh` again. To r
 ```sh
 vendor/bin/phpunit        # server: questions, points, selection, rooms, posters, RSS, delete
 npm install
-npm run test:import       # the import of the ZIP file, and the French texts
+npm run test:french       # the French texts
 npx playwright install chromium
 npm run test:phones       # full games with phones and computers, in English and French, and the longest cases in 12 sizes
 ```
 
-The tests use invented players and invented TMDB and Letterboxd servers.
+The tests use invented players, invented TMDB and Letterboxd servers, and an invented import worker.
 
 ## Where things are
 
 | Part | Files |
 |---|---|
-| Import on the phone | `public/js/import.js` |
+| Import by username | `app/Imports.php`, `app/Http/Controllers/ImportController.php` |
 | Library, RSS, posters | `app/Library.php`, `app/Letterboxd.php`, `app/Tmdb.php` |
 | Rules: questions and points, selection, live game | `app/Game/Question.php`, `Picker.php`, `Room.php` |
 | Screens on a phone, and what each button does | `public/js/app.js`, `public/js/ui.js`, `public/css/app.css` |
@@ -159,15 +169,15 @@ The tests use invented players and invented TMDB and Letterboxd servers.
 
 ## Privacy
 
-- The ZIP file stays on the phone. The server gets only the username, and the title, year, rating, rewatch flag and heart of each film.
-- TMDB gets only a title and a year. Letterboxd gets only a request for the public RSS feed of a player.
+- The server saves only the username, and the title, year, rating and heart of each film. All of this is public on Letterboxd.
+- TMDB gets only a title and a year. Letterboxd gets only requests for public pages: the film list and the RSS feed of a player.
 - "Delete my data" removes the player, their library and the films that no other player has.
-- Never commit a real export. `.gitignore` blocks ZIP files.
+- Never commit a real Letterboxd export. `.gitignore` blocks ZIP files.
 
-There are no passwords: a person who knows a username can log in as that player. Use the app only with friends.
+There are no passwords: a person can type any public username, and play as that player. Use the app only with friends.
 
 ## Credits
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. The fonts Zilla Slab and Londrina Solid have the SIL Open Font License; fflate and Papa Parse have the MIT License.
+This product uses the TMDB API but is not endorsed or certified by TMDB. The fonts Zilla Slab and Londrina Solid have the SIL Open Font License.
 
 The players and the films in the pictures are invented, with one exception: the poster of "Attack of the 50 Foot Woman" (1958) is in the public domain, from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Attackofthe50ftwoman.jpg).

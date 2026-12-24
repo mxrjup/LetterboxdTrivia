@@ -48,7 +48,7 @@ class RoomController extends Controller
     {
         $last = $player->played_at ?? $player->exported_at;   // before the first game: since the import
         // The cache key: if Letterboxd does not answer, a reload of the page must not wait for it again.
-        if ($player->ready && $last < now()->subDay() && Cache::add("feed:$player->id", true, 600) && $entries = app(Letterboxd::class)->feed($player->name)) {
+        if ($last < now()->subDay() && Cache::add("feed:$player->id", true, 600) && $entries = app(Letterboxd::class)->feed($player->name)) {
             $this->library->addFeed($player, $entries);
         }
     }
@@ -113,7 +113,7 @@ class RoomController extends Controller
     private function prepare(Player $player, string $code): ?array
     {
         $room = $this->rooms->read($code);
-        if (! $room || ! $room->isHost($player->id) || $room->s['game'] || $this->notReady($room)) {
+        if (! $room || ! $room->isHost($player->id) || $room->s['game']) {
             return null;
         }
         $ids = array_keys($room->s['members']);
@@ -123,17 +123,11 @@ class RoomController extends Controller
         return ['ids' => $ids, 'questions' => array_map(fn ($q) => ['film' => $films[$q['film']]] + $q, $questions)];
     }
 
-    /** @return array<int, ?string> the players without a complete import, and what is missing */
-    private function notReady(Room $room): array
-    {
-        return Player::whereIn('id', array_keys($room->s['members']))->where('ready', false)->pluck('missing', 'id')->all();
-    }
-
     private function view(Room $room, Player $player, int $now): JsonResponse
     {
-        $view = $room->view($player->id, $now, $room->s['game'] ? [] : $this->notReady($room));
+        $view = $room->view($player->id, $now);
         $ids = array_keys($room->s['members']);
-        if ($view['screen'] === 'lobby' && $view['host'] === $player->id && count($ids) >= Room::MINIMUM && ! array_filter(array_column($view['players'], 'notReady'))) {
+        if ($view['screen'] === 'lobby' && $view['host'] === $player->id && count($ids) >= Room::MINIMUM) {
             $versions = Player::whereIn('id', $ids)->orderBy('id')->pluck('version', 'id')->all();
             // How many questions the films of this group can supply. It changes only with the group or with a library.
             $view['possible'] = Cache::remember('possible:'.md5(json_encode($versions)), 1800,

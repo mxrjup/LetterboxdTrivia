@@ -9,13 +9,13 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
-    /** The four invented players: name => films as [title, year, rating, rewatch, heart], as the phone sends them. */
+    /** The four invented players: name => films as [title, year, rating, heart], as the worker sends them. */
     public static function invented(): array
     {
         $players = json_decode(file_get_contents(__DIR__.'/fixtures/players.json'), true);
 
         return array_combine(array_column($players, 'name'), array_map(
-            fn ($p) => array_map(fn ($f) => [$f['title'], $f['year'], $f['rating'], $f['flag'] || $f['entries'] > 1, $f['heart']], $p['films']), $players));
+            fn ($p) => array_map(fn ($f) => [$f['title'], $f['year'], $f['rating'], $f['heart']], $p['films']), $players));
     }
 
     /** film => player id => what the player did. The ids are 1 to 4. */
@@ -23,8 +23,8 @@ abstract class TestCase extends BaseTestCase
     {
         $films = [];
         foreach (array_values(self::invented()) as $i => $list) {
-            foreach ($list as [$title, $year, $rating, $rewatch, $heart]) {
-                $films["$title|$year"][$i + 1] = compact('rating', 'rewatch', 'heart');
+            foreach ($list as [$title, $year, $rating, $heart]) {
+                $films["$title|$year"][$i + 1] = compact('rating', 'heart');
             }
         }
 
@@ -35,8 +35,7 @@ abstract class TestCase extends BaseTestCase
     protected function savedPlayers(int $count = 4): array
     {
         return array_map(function ($name, $films) {
-            $player = Player::create(['key' => strtolower($name), 'name' => $name])->refresh();
-            app(Library::class)->replace($player, array_map(fn ($f) => array_combine(['title', 'year', 'rating', 'rewatch', 'heart'], $f), $films), CarbonImmutable::parse('2026-11-06 10:15'));
+            $player = app(Library::class)->replace($name, array_map(fn ($f) => array_combine(['title', 'year', 'rating', 'heart'], $f), $films), CarbonImmutable::parse('2026-11-06 10:15'));
 
             $player->update(['played_at' => now()]);   // no RSS update when they join
 

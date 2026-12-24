@@ -13,7 +13,7 @@ class Player extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['ready' => 'bool', 'exported_at' => 'immutable_datetime', 'feed_at' => 'immutable_datetime', 'played_at' => 'immutable_datetime'];
+    protected $casts = ['exported_at' => 'immutable_datetime', 'feed_at' => 'immutable_datetime', 'played_at' => 'immutable_datetime'];
 
     public static function named(string $name): ?self
     {

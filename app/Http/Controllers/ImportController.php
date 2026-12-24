@@ -12,24 +12,35 @@ use Illuminate\Validation\Rule;
 /** The import by username: first what a phone asks, then what the worker on the VM asks. */
 class ImportController extends Controller
 {
-    /** A player with a library needs no import: the phone logs in. A different person gets in the queue. */
+    /** A player with a library needs no import. A different person gets in the queue. */
     public function start(Request $request, Imports $imports): JsonResponse
     {
         $name = $request->validate(['name' => ['required', 'string', 'regex:'.Player::NAME]])['name'];
 
-        return response()->json(Player::named($name)?->ready ? ['state' => 'done'] : $imports->start($name));
+        return response()->json($this->finished($name) ?? $imports->start($name));
     }
 
     public function show(string $name, Imports $imports): JsonResponse
     {
-        return response()->json($imports->view($name) ?? abort(404))->header('Cache-Control', 'no-store');
+        $import = $imports->view($name);
+        $view = $import && $import['state'] !== 'done' ? $import : $this->finished($name);
+
+        return response()->json($view ?? abort(404))->header('Cache-Control', 'no-store');
+    }
+
+    /** The numbers of a saved library. The phone shows them, and then it logs in. */
+    private function finished(string $name): ?array
+    {
+        $player = Player::named($name);
+
+        return $player ? ['state' => 'done', 'name' => $player->name] + $this->library->counts($player) : null;
     }
 
     /** Reads all films again, at most once in 24 hours. */
     public function refresh(Request $request, Imports $imports): JsonResponse
     {
         $player = $this->mustPlayer($request);
-        abort_if($player->ready && $player->exported_at > now()->subHours(Imports::REFRESH_HOURS), 409);
+        abort_if($player->exported_at > now()->subHours(Imports::REFRESH_HOURS), 409);
 
         return response()->json($imports->start($player->name));
     }
@@ -63,8 +74,15 @@ class ImportController extends Controller
         return response()->json(['continue' => $go ?? false]);
     }
 
+    /** The four values of a film, checked: title, year, rating in half stars, heart. */
     private static function film(mixed $row): array
     {
-        return PlayerController::film(is_array($row) && count($row) === 4 ? [$row[0] ?? null, $row[1] ?? null, $row[2] ?? null, false, $row[3] ?? null] : null);
+        [$title, $year, $rating, $heart] = is_array($row) && array_is_list($row) && count($row) === 4 ? $row : abort(422);
+        $valid = is_string($title) && trim($title) !== '' && mb_check_encoding($title, 'UTF-8') && mb_strlen($title) <= 500
+            && ($year === null || is_int($year) && $year > 1800 && $year < 2200)
+            && ($rating === null || is_int($rating) && $rating >= 1 && $rating <= 10)
+            && is_bool($heart);
+
+        return $valid ? compact('title', 'year', 'rating', 'heart') : abort(422);
     }
 }

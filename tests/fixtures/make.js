@@ -12,8 +12,7 @@ for (const x of A) for (const y of B) if (films.length < 110) films.push([`${x} 
 const players = [['lea_regarde', 72], ['tomtom77', 55], ['paulo', 41], ['captain_popcorn', 80]].map(([name, size]) => {
   const mine = films.map((f, i) => [f, rnd() - (i < 60 ? .6 : 0)]).sort((x, y) => x[1] - y[1]).slice(0, size).map(([f]) => f);
   return { name, films: mine.map(([title, year]) => {
-    const rating = rnd() < .85 ? Math.ceil(rnd() * 10) : null, entries = rnd() < .5 ? 0 : rnd() < .8 ? 1 : 2;
-    return { title, year, rating, heart: rnd() < .25, entries, flag: entries === 1 && rnd() < .15 };   // entries: diary entries, flag: "Rewatch" is Yes
+    return { title, year, rating: rnd() < .85 ? Math.ceil(rnd() * 10) : null, heart: rnd() < .25 };
   }) };
 });
 fs.writeFileSync(__dirname + '/players.json', '[\n' + players.map((p) => `{"name":${JSON.stringify(p.name)},"films":[\n${p.films.map((f) => JSON.stringify(f)).join(',\n')}\n]}`).join(',\n') + '\n]\n');

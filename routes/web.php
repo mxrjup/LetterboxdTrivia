@@ -7,16 +7,15 @@ use App\Http\Middleware\Worker;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api')->group(function () {
+    $limit = fn (string $x) => 'throttle:'.(app()->isLocal() ? '1000,1' : $x);   // the phone tests are many players with one address
     Route::get('me', [PlayerController::class, 'me']);
     Route::delete('me', [PlayerController::class, 'delete']);
     Route::get('me/library', [PlayerController::class, 'library']);
-    Route::post('me/update', [PlayerController::class, 'update'])->middleware('throttle:10,1,update');
-    Route::post('login', [PlayerController::class, 'login'])->middleware('throttle:30,1,login');
-    Route::post('import', [PlayerController::class, 'import'])->middleware('throttle:60,1,import');
+    Route::post('login', [PlayerController::class, 'login'])->middleware($limit('30,1').',login');
 
-    Route::post('imports', [ImportController::class, 'start'])->middleware('throttle:20,10,imports');
+    Route::post('imports', [ImportController::class, 'start'])->middleware($limit('20,10').',imports');
     Route::get('imports/{name}', [ImportController::class, 'show'])->where('name', '\w{2,15}');
-    Route::post('me/import', [ImportController::class, 'refresh'])->middleware('throttle:20,10,imports');
+    Route::post('me/import', [ImportController::class, 'refresh'])->middleware($limit('20,10').',imports');
 
     Route::prefix('worker')->middleware(Worker::class)->group(function () {
         Route::post('next', [ImportController::class, 'next']);

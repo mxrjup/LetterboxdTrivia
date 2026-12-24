@@ -11,9 +11,9 @@ class QuestionTest extends TestCase
 {
     private const GROUP = [1, 2, 3, 4];
 
-    private static function did(?int $rating = null, bool $rewatch = false, bool $heart = false): array
+    private static function did(?int $rating = null, bool $heart = false): array
     {
-        return compact('rating', 'rewatch', 'heart');
+        return compact('rating', 'heart');
     }
 
     public function test_type_1_who_gave_this_rating(): void
@@ -51,7 +51,7 @@ class QuestionTest extends TestCase
 
     public function test_never_all_players_or_no_player(): void
     {
-        $all = array_fill_keys(self::GROUP, self::did(9, true, true));
+        $all = array_fill_keys(self::GROUP, self::did(9, true));
         $this->assertSame([Question::GUESS], array_keys(Question::possible($all, self::GROUP)));
         $this->assertSame([Question::WATCHED], array_keys(Question::possible([1 => self::did()], self::GROUP)));
         $this->assertSame([], Question::possible([7 => self::did(9)], self::GROUP), 'a film of a person who is not in the game');

@@ -89,17 +89,6 @@ class GameTest extends TestCase
         $this->phone($guest)->postJson('/api/rooms/x/join')->assertNotFound();
     }
 
-    public function test_a_player_without_a_complete_import_stops_the_start(): void
-    {
-        $new = Player::create(['key' => 'new', 'name' => 'new'])->refresh();
-        $this->phone($new)->postJson("/api/rooms/$this->code/join")->assertOk()->assertJsonPath('players.4.notReady', 'importing films');
-        $new->update(['missing' => 'ratings']);
-        $this->look($this->players[0])->assertJsonPath('players.4.notReady', 'ratings missing')->assertJsonMissingPath('possible');
-        $this->act($this->players[0], 'start')->assertJsonMissingPath('starting');
-        $this->act($new, 'leave');
-        $this->act($this->players[0], 'start')->assertJsonPath('starting', true);
-    }
-
     public function test_a_player_who_starts_a_new_game_24_hours_after_the_last_one_gets_their_new_films(): void
     {
         $player = $this->players[0];
@@ -131,7 +120,7 @@ class GameTest extends TestCase
     public function test_too_few_shared_films(): void
     {
         foreach (array_slice($this->players, 0, 4) as $k => $player) {
-            app(Library::class)->replace($player, array_map(fn ($i) => ['title' => $i < 6 ? "Shared $i" : "Film $i of $k", 'year' => 2000, 'rating' => 6, 'rewatch' => false, 'heart' => $k === 1], range(0, 24)), now()->toImmutable());
+            app(Library::class)->replace($player->name, array_map(fn ($i) => ['title' => $i < 6 ? "Shared $i" : "Film $i of $k", 'year' => 2000, 'rating' => 6, 'heart' => $k === 1], range(0, 24)), now()->toImmutable());
         }
         $this->look($this->players[0])->assertJsonPath('possible', 12);
         $this->start(20);

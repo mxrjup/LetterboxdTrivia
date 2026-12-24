@@ -14,7 +14,7 @@ class Library
 {
     public const RATED_MINIMUM = 20;
 
-    /** Two entries are the same film when this key is the same. public/js/import.js has the same rule. */
+    /** Two entries are the same film when this key is the same. */
     public static function key(string $title, ?int $year): string
     {
         return md5(self::words($title).'|'.$year);
@@ -28,43 +28,43 @@ class Library
     }
 
     /**
-     * A new ZIP replaces the full library.
+     * A new import replaces the full library, and a new username becomes a player. The name is as Letterboxd writes it.
      *
-     * @param  list<array{title: string, year: ?int, rating: ?int, rewatch: bool, heart: bool}>  $films
+     * @param  list<array{title: string, year: ?int, rating: ?int, heart: bool}>  $films
      */
-    public function replace(Player $player, array $films, CarbonImmutable $exported): void
+    public function replace(string $name, array $films, CarbonImmutable $exported): Player
     {
         $byKey = [];
         foreach ($films as $film) {
             $byKey[self::key($film['title'], $film['year'])] ??= $film;
         }
 
-        $this->alone(function () use ($player, $byKey, $exported) {
+        return $this->alone(function () use ($name, $byKey, $exported) {
             $ids = $this->filmIds($byKey);
+            $player = Player::firstOrCreate(['key' => strtolower($name)], ['name' => $name])->refresh();
             DB::table('player_film')->where('player_id', $player->id)->delete();
             foreach (array_chunk($byKey, 500, true) as $chunk) {
                 DB::table('player_film')->insert(array_map(fn ($key, $film) => [
                     'player_id' => $player->id,
                     'film_id' => $ids[$key],
                     'rating' => $film['rating'],
-                    'rewatch' => $film['rewatch'],
                     'heart' => $film['heart'],
-                    'seen_on' => $exported->toDateString(),
                 ], array_keys($chunk), $chunk));
             }
             $player->update([
-                'ready' => true, 'missing' => null, 'exported_at' => $exported,
-                'feed_at' => null, 'added' => null, 'version' => $player->version + 1,
+                'name' => $name, 'exported_at' => $exported, 'feed_at' => null, 'version' => $player->version + 1,
             ]);
+
+            return $player;
         });
     }
 
     /**
-     * Adds the entries of the RSS feed that are newer than the export. The result is the same if the same feed is read twice.
+     * Adds the entries of the RSS feed that are newer than the import. The result is the same if the same feed is read twice.
      *
-     * @param  list<array{title: string, year: ?int, rating: ?int, rewatch: bool, heart: bool, watched: ?string, published: CarbonImmutable}>  $entries
+     * @param  list<array{title: string, year: ?int, rating: ?int, heart: bool, published: CarbonImmutable}>  $entries
      */
-    public function addFeed(Player $player, array $entries): int
+    public function addFeed(Player $player, array $entries): void
     {
         $byKey = [];
         foreach ($entries as $entry) {
@@ -73,28 +73,19 @@ class Library
             }
         }
 
-        return $this->alone(function () use ($player, $byKey) {
+        $this->alone(function () use ($player, $byKey) {
             $ids = $this->filmIds(array_map(fn ($list) => $list[0], $byKey));
             $known = DB::table('player_film')->where('player_id', $player->id)->whereIn('film_id', $ids)->get()->keyBy('film_id');
-            $added = 0;
             foreach ($byKey as $key => $list) {
                 usort($list, fn ($a, $b) => $a['published'] <=> $b['published']);
-                $days = array_filter(array_column($list, 'watched'));
                 $old = $known[$ids[$key]] ?? null;
-                $seenOn = $old->seen_on ?? min($days ?: [$list[0]['published']->toDateString()]);
                 $ratings = array_filter(array_column($list, 'rating'));
-                $added += $old ? 0 : 1;
                 DB::table('player_film')->updateOrInsert(['player_id' => $player->id, 'film_id' => $ids[$key]], [
                     'rating' => end($ratings) ?: $old?->rating,
-                    // Watched again: Letterboxd says so, or two entries, or a day after the first time that we know.
-                    'rewatch' => $old?->rewatch || in_array(true, array_column($list, 'rewatch'), true) || count($days) > 1 || max([...$days, '']) > $seenOn,
                     'heart' => $old?->heart || in_array(true, array_column($list, 'heart'), true),
-                    'seen_on' => $seenOn,
                 ]);
             }
-            $player->update(['feed_at' => now(), 'added' => $added, 'version' => $player->version + 1]);
-
-            return $added;
+            $player->update(['feed_at' => now(), 'version' => $player->version + 1]);
         });
     }
 
@@ -112,27 +103,27 @@ class Library
     public function films(Player $player): array
     {
         return DB::table('player_film')->join('films', 'films.id', 'film_id')->where('player_id', $player->id)
-            ->get(['title', 'year', 'rating', 'rewatch', 'heart'])
-            ->map(fn ($f) => [$f->title, $f->year, $f->rating, (bool) $f->rewatch, (bool) $f->heart])->all();
+            ->get(['title', 'year', 'rating', 'heart'])
+            ->map(fn ($f) => [$f->title, $f->year, $f->rating, (bool) $f->heart])->all();
     }
 
     public function counts(Player $player): array
     {
         return (array) DB::table('player_film')->where('player_id', $player->id)
-            ->selectRaw('count(*) as films, count(rating) as ratings, coalesce(sum(rewatch), 0) as rewatches')->first();
+            ->selectRaw('count(*) as films, count(rating) as ratings, count(case when heart then 1 end) as hearts')->first();
     }
 
     /**
      * All films of a group, for the selection of the questions: film id => player id => what the player did.
      *
-     * @return array<int, array<int, array{rating: ?int, rewatch: bool, heart: bool}>>
+     * @return array<int, array<int, array{rating: ?int, heart: bool}>>
      */
     public function group(array $playerIds): array
     {
         $films = [];
         $rows = DB::table('player_film')->whereIn('player_id', $playerIds)->orderBy('film_id')->get();
         foreach ($rows as $row) {
-            $films[$row->film_id][$row->player_id] = ['rating' => $row->rating, 'rewatch' => (bool) $row->rewatch, 'heart' => (bool) $row->heart];
+            $films[$row->film_id][$row->player_id] = ['rating' => $row->rating, 'heart' => (bool) $row->heart];
         }
 
         return $films;

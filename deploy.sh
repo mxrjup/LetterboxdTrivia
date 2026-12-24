@@ -19,6 +19,7 @@ main() {
   "${composer[@]}" install --no-dev --optimize-autoloader --no-interaction --no-progress
   [ -f vendor/autoload.php ] || { echo "STOP: Composer did not install the libraries. Send the lines above to the developer."; exit 1; }
   [ -f .env ] || settings
+  grep -q '^WORKER_KEY=.' .env || { echo "WORKER_KEY=\"$(php -r 'echo bin2hex(random_bytes(32));')\"" >> .env; echo 'New secret for the import worker. To read it: grep WORKER_KEY .env'; }
   php artisan migrate --force
   php artisan optimize --quiet      # saves the settings and routes in files, so that each request is fast
   echo

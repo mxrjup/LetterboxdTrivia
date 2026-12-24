@@ -26,7 +26,7 @@ final class Question
     /**
      * The questions of each type that are possible with this film and this group.
      *
-     * @param  array<int, array{rating: ?int, rewatch: bool, heart: bool}>  $film  player id => what the player did
+     * @param  array<int, array{rating: ?int, heart: bool}>  $film  player id => what the player did
      * @param  list<int>  $ids  all players of the game
      * @return array<int, list<array>> type => possible questions
      */

@@ -1,8 +1,5 @@
 // The screens and what the buttons do. The look is the approved prototype; the state comes from the server.
-const PAGE = 'letterboxd.com/settings/data/', LIMIT = 30;
-// On Android, the Letterboxd app takes this link, and it has no export. In Chrome, an intent that names Chrome stays in the browser. iOS never sends /settings to the app.
-const CHROME = /Android.* Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|EdgA|OPR|; wv/.test(navigator.userAgent);
-const DATA = CHROME ? `intent://${PAGE}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent('https://' + PAGE)};end` : `https://${PAGE}`;
+const LIMIT = 30, HALF = 20;                                        // the seconds of a question, and the rated films that a player must have
 const app = document.getElementById('app'), el = (id) => document.getElementById(id);
 const wide = matchMedia(el('wide').media);                          // a computer: the screens are in wide.js, and the limit is in app.blade.php
 const put = (id, x) => { const e = el(id); if (e && e.now !== x) { e.now = x; e.innerHTML = x; } };
@@ -92,12 +89,11 @@ async function enter(code, how) {                                   // into a ro
 }
 function stay({ data, rtt }, how) {
   R = null; S.code = data.code; S.live = true; mine = {}; S.fresh = ''; S.shared = '';
-  if (ME.ready) page('room', { after: '' }, how); else page('import', { after: 'join' }, how);
+  page('room', { after: '' }, how);
   take(data, rtt);
   follow(S.code);
 }
 function thrown(status) {                                           // the room or the player does not exist any more, or the room is full
-  if (S.live && S.screen !== 'room') { S.live = false; return; }    // the player is at the import: do not interrupt
   S.note = status === 409 ? 'This room is full' : S.live ? 'This room is closed' : status === 404 ? 'No room has this code' : '';
   leave();
   if (status === 401) ME = null;
@@ -106,12 +102,12 @@ function thrown(status) {                                           // the room 
 function leave() { if (S.live) S.code = ''; S.live = false; turn++; R = G = null; }   // a code from a link stays in the field
 
 // ---------- pages, the address and the Back button of the phone
-const PASSING = ['reading', 'summary', 'invalid', 'incomplete'];    // after a reload, these start again at the import
+const PASSING = ['getting', 'ready', 'failed'];                     // the steps of an import: one place in the history
 function page(screen, x = {}, how = 'pushState') {
   const same = S.screen === screen;
   Object.assign(S, x, { screen });
   const url = screen === 'home' || !S.code ? '/' : `/${S.code}`;
-  if (how) history[same || PASSING.includes(screen) || PASSING.includes(history.state?.s) ? 'replaceState' : how]({ s: screen, after: S.after }, '', url);
+  if (how) history[same || PASSING.includes(screen) || PASSING.includes(history.state?.s) ? 'replaceState' : how]({ s: screen, after: S.after, name: S.typed }, '', url);
   if (screen !== 'room') draw(true);
 }
 addEventListener('popstate', (e) => {
@@ -119,53 +115,56 @@ addEventListener('popstate', (e) => {
   if (s === 'room' && code && ME) { enter(code, 'replaceState'); return; }
   if (S.screen === 'room') leave();
   S.code ||= code.toUpperCase();
-  page(PASSING.includes(s) ? 'import' : !ME && ['profile', 'delete', 'library', 'closed'].includes(s) ? 'home' : s === 'library' ? 'profile' : s, { after: e.state?.after || '' }, null);
+  page(PASSING.includes(s) ? (ME ? 'home' : 'name') : !ME && ['profile', 'delete', 'library', 'closed'].includes(s) ? 'home' : s === 'library' ? 'profile' : s, { after: e.state?.after || '' }, null);
 });
 
 // ---------- screens that do not change much
 const myHead = () => ME ? [...ME.name].reduce((s, c) => s + c.charCodeAt(0), 0) % 8 : 0;   // the app does not save a character: the name gives one
 const logo = () => `<h1 aria-label="Who rated this?" style="margin:4px -4px 0;position:relative">${fit('WHO', 200, 5, 210)}${fit('RATED', 200, 8, 300, 'margin:3px 0 0 26px')}${fit('THIS?', 200, 11, 262, 'margin:3px 0 0 104px')}</h1>`;
 const between = (a, b) => `<div style="display:flex;justify-content:space-between;align-items:center">${a}${b}</div>`;
-const steps = [[_('Open Letterboxd'), t(_('Log in there if it asks you.'), 16, 500, 3) + `<div style="margin-top:8px">${small(_('Open the data page'), DATA)}</div>` + t(_('Does the Letterboxd app open? It has no export. Copy the link and paste it in your browser.'), 16, 500, 12) + `<div id="copy" style="margin-top:8px">${small(_('Copy the link'), 'copy')}</div>`], [_('Tap &quot;Export your data&quot;'), t(_('Your phone saves a ZIP file. Do not open it.'), 16, 500, 3)], [_('Come back and select the ZIP'), t(_('On iPhone, look in Files, then Downloads. On Android, look in Downloads.'), 16, 500, 3)]];
 const section = (a, b, c) => `<div style="border-top:2px solid #000;padding:14px 0 16px">${h(a, 21, 0, 'h2')}${t(b, 16, 500, 3)}<div style="margin-top:10px">${c}</div></div>`;
 const meTop = () => `${back(_('Home'), 'home')}<div style="display:flex;align-items:center;gap:10px;margin-top:4px"><span style="flex:none">${face(myHead(), 'calm', 96)}</span><h1 aria-label="${ME.name}" style="margin:0">${fit(ME.name.toUpperCase(), 60, 7, 256)}</h1></div>`;
 const number = (x, l, k) => `<div><div style="height:58px;display:flex;align-items:flex-end">${digits(x, 52, k, 170)}</div>${t(l, 18, 700, 4)}</div>`;
-const counts = () => `${plural(ME.films, 'film')}, ${plural(ME.ratings, 'rating')}, ${_(+ME.rewatches === 1 ? '{0} rewatch' : '{0} rewatches', ME.rewatches)}`;
+const counts = () => `${plural(ME.films, 'film')}, ${plural(ME.ratings, 'rating')}`;
 const plural = (k, x) => _(`{0} ${x}${(FRENCH ? k < 2 : k === 1) ? '' : 's'}`, num(k));   // in French, 0 and 1.5 are singular
-function feedLine() {
-  if (S.feed) return _(S.feed);
-  if (!ME.feedAt) return _('No update until now.');
-  const d = new Date(ME.feedAt), day = d.toDateString() === new Date().toDateString() ? _('today') : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
-  return _('Last update: {0}, {1}. {2} added.', day, d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }), plural(ME.added, 'film'));
+function when(ms) {                                                 // the day and the time
+  const d = new Date(ms), day = (k) => new Date(Date.now() + k * 864e5).toDateString() === d.toDateString();
+  return [day(0) ? _('today') : day(1) ? _('tomorrow') : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' }), d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })];
 }
-function whatToDo(f) {
-  const few = f.has.ratings && Import.MINIMUM - f.counts.ratings;
-  return few > 0 ? _('Rate {0} on Letterboxd. Then export your data again and select the new ZIP file.', _(few === 1 ? '{0} more film' : '{0} more films', few)) : _('Export your data again and select the new ZIP file.');
+const wait = () => ME.refreshAt > Date.now();                       // one update in 24 hours
+const updateText = () => `${_('Reads all your films on Letterboxd again. Your old list stays until the new one is complete.')}<br><b>${wait() ? _('You can do this again {0} at {1}.', ...when(ME.refreshAt)) : _('Last update: {0}, {1}.', ...when(ME.updatedAt))}</b>`;
+const updateButton = () => small(_('Update'), 'update').replace('<button', `<button ${wait() ? 'disabled style="opacity:.45"' : ''}`);
+
+// ---------- the import: S.typed is the username, S.job is what the server knows about the import
+const username = () => field('user', _('Letterboxd username'), esc(S.typed || ''), '');
+const queue = () => [_(S.job.ahead > 1 ? 'You are in the queue' : 'You are next'), `${_('We get the films of one player at a time.')} ${S.job.ahead > 1 ? _('{0} players are before you.', S.job.ahead) : S.job.ahead ? _('One player is before you.') : ''}`];
+const bar = (H) => `<div role="progressbar" aria-label="${_('Pages')}" aria-valuemin="0" aria-valuemax="${S.job?.pages || 1}" aria-valuenow="${S.job?.page || 0}" style="height:${H}px;background:#fff;margin-top:24px;clip-path:${CUTS[0]}"><div style="width:${S.job?.pages ? S.job.page / S.job.pages * 100 : 0}%;height:${H}px;background:#000;clip-path:${CUTS[2]}"></div></div>`;
+const progress = () => check(_('Pages'), S.job?.pages ? _('{0} of {1}', S.job.page, S.job.pages) : _('reading'), null) + check(_('Films until now'), S.job?.films || 0, null);
+const few = () => ['ratings', 'empty'].includes(S.job.error);       // the profile exists, but the films are not sufficient
+function reason() {                                                 // title, what to do
+  const more = HALF - S.job.rated;
+  if (few()) return [_('You need 20 rated films'), _('Rate {0} on Letterboxd. Then come back and try again.', _(more === 1 ? '{0} more film' : '{0} more films', more))];
+  if (S.job.error === 'not_found') return [_('No Letterboxd member has this name'), _('Check the spelling. Your username is in the address of your profile: {0}', `letterboxd.com/<b>${_('username')}</b>`)];
+  return [_('We cannot get your films now'), _('Letterboxd does not answer. Nothing is wrong with your account. Try again later.')];
 }
-const enough = (c) => _(c.ratings > Import.MINIMUM ? 'Your file is complete and you have more than 20 rated films.' : 'Your file is complete and you have 20 rated films.');
-function complete({ counts: c, has }) {                              // what an incomplete file has, and what is missing
-  const no = _('not in the file');
-  return check(_('Watched films'), has.watched ? c.films : no, has.watched) + check(_('Ratings'), !has.ratings ? no : c.ratings < Import.MINIMUM ? _('{0} of {1}', c.ratings, Import.MINIMUM) : c.ratings, has.ratings && c.ratings >= Import.MINIMUM) + check(_('Diary'), has.diary ? _(c.entries === 1 ? '{0} entry' : '{0} entries', c.entries) : no, has.diary) + check(_('Hearts'), c.hearts);
-}
+const has = () => check(_('Watched films'), S.job.films) + check(_('Ratings'), _('{0} of {1}', S.job.rated, HALF), false);
+const before = () => S.after === 'profile' ? [_('Profile'), 'profile'] : [_('Back'), 'home'];
+const REASONS = { not_found: [6, 'huh'], ratings: [7, 'huh'], empty: [7, 'huh'] };   // the character and the expression
 
 const SCREENS = {
   home: () => `<svg aria-hidden="true" viewBox="-195 -430 390 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><path d="${RAYS}" fill="#fbcf45"/></svg>${languages()}<div class="shrink" style="position:relative">${logo()}${crowd()}</div>`
     + foot(big(_('Create a game'), 'create'), `<div style="display:flex;gap:8px;align-items:flex-end;margin-top:4px"><div style="flex:1">${field('code', _(S.note || 'Room code'), S.code, _('6 letters'), 'text-transform:uppercase;letter-spacing:2px')}</div><div style="width:112px" class="join">${small(_('Join'), 'join', true)}</div></div>`,
-      between(ME ? `<div style="width:236px">${small(`${face(myHead(), 'win', 42, 'margin-right:10px')}${_('My profile')}`, 'profile')}</div>` : `<div style="width:236px">${small(_('I played before'), 'login')}</div>`, link(_('Credits'), 'credits'))),
-  login: () => back(_('Back'), 'home') + h(_('Welcome back'), 34, 10) + t(_('You already imported your films on another phone or computer. Your Letterboxd username is sufficient.'), 18, 500, 12) + `<div style="margin-top:26px">${field('user', _('Letterboxd username'), esc(S.typed || ''), '')}</div>`
-    + `<div style="display:flow-root;height:126px">${S.typed ? box(h(_('No player has this name'), 22, 0, 'h2') + t(_('Check the spelling. If you never imported your films, do that first.'), 17, 500, 6), 18) : ''}</div>` + (S.typed ? one(6, 'huh', 170, 24, 8) : one(7, 'wink', 170, 24, -7)) + foot(big(_('Log in'), 'dologin'), small(_('I am new: import my films'), 'import')),
-  import: () => back(_('Back'), S.after === 'profile' ? 'profile' : 'home') + h(_('Get your films from Letterboxd'), 32, 4) + t(_('You do this one time only.'), 18, 500, 8) + `<ol style="list-style:none;margin:0;padding:0">${steps.map(([a, b], i) => `<li style="display:grid;grid-template-columns:52px 1fr;gap:12px;margin-top:18px"><span aria-hidden="true">${tile(String(i + 1), 54, i + 4)}</span><div>${h(a, 21, 0, 'h2')}${b}</div></li>`).join('')}</ol>` + box(t(_('Only your username, film titles, years, ratings, rewatches and hearts leave your phone.'), 16), 22, 1) + foot(big(_('Select my ZIP file'), 'select')),
-  reading: () => h(_('Reading your file'), 34, 40) + t(esc(S.fileName), 17, 500, 8, 'overflow-wrap:anywhere') + `<div role="progressbar" aria-label="${_('Reading your file')}" style="height:44px;background:#fff;margin-top:24px;clip-path:${CUTS[0]}"><div id="bar" style="width:0;height:44px;background:#000;clip-path:${CUTS[2]}"></div></div><div id="rows"></div>` + `<div aria-hidden="true" class="shrink" style="display:flex;justify-content:center;margin-top:44px">${live(5, 150, 1)}</div>` + foot(small(_('Cancel'), 'import'), note(_('Keep this page open.'))),
-  summary: () => t(_('This file belongs to'), 18, 500, 26) + lett(S.file.name.toUpperCase(), 90, 7, 8, 'h1') + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:26px 14px;margin-top:34px">${number(S.file.counts.films, _('films'), 3)}${number(S.file.counts.ratings, _('ratings'), 5)}${number(S.file.counts.rewatches, _('rewatches'), 9)}${number(S.file.counts.hearts, _('hearts'), 12)}</div>` + box(h(_('You are ready to play'), 22, 0, 'h2') + t(enough(S.file.counts), 17, 500, 6), 36) + foot(big(_('Yes, save my films'), 'saved'), small(_('Select a different file'), 'import')),
-  invalid: () => back(_('Back'), 'import') + h(_('This is not a Letterboxd export'), 34, 10) + t(_('You selected {0}. It has no film list in it.', `<b>${esc(S.fileName)}</b>`), 18, 500, 12, 'overflow-wrap:anywhere') + box(h(_('What to do'), 22, 0, 'h2') + t(_('Select the ZIP file whose name starts with &quot;letterboxd&quot;. If your phone opened the ZIP and made a folder, export the file again.'), 17, 500, 6), 24) + one(2, 'lose', 170, 34, 7) + foot(big(_('Select a different file'), 'select'), small(_('Export again on Letterboxd'), DATA)),
-  incomplete: () => back(_('Back'), 'import') + h(_('Something is missing'), 34, 10) + t(_('You cannot play with this file yet.'), 18, 500, 10) + list(complete(S.file), 22) + box(h(_('What to do'), 22, 0, 'h2') + t(whatToDo(S.file), 17, 500, 6), 26) + foot(big(_('Select a new ZIP file'), 'select'), small(_('Open Letterboxd#button'), DATA)),
-  profile: () => meTop() + (ME.ready ? t(counts(), 18, 700, 14) + `<div style="margin:16px 0">${small(_('Open my library'), 'library', true)}</div>`
-    + section(_('Add my recent films'), `${_('Reads the last entries of your public Letterboxd diary.')}<br><b id="feed">${feedLine()}</b>`, small(_('Update'), 'update')) + section(_('Import a new ZIP'), _('For all other changes, such as new ratings of old films.'), small(_('Select a ZIP file'), 'reimport')) + deleteMine(_('This removes all your films from the server.'))
-    : t(_('No films yet'), 18, 700, 14) + box(h(_('Import your films first'), 24, 0, 'h2') + t(_('You need one complete ZIP file from Letterboxd before you can play. After that, you can add recent films here with one tap.'), 17, 500, 6), 22) + '<div style="height:26px"></div>' + deleteMine(_('This removes your username from the server.')) + foot(big(_('Import my films'), 'reimport'))),
-  delete: () => back(_('Profile'), 'profile') + h(_('Delete all your data?'), 36, 14) + list(check(_('Your films'), _('deleted'), false) + check(_('Your ratings and hearts'), _('deleted'), false) + check(_('Your username'), _('deleted'), false), 22) + t(_('You cannot undo this. To play again, you must import your ZIP file again. Your Letterboxd account does not change.'), 18, 500, 20) + one(myHead(), 'lose', 150, 30, -6) + foot(big(_('Keep my data'), 'profile'), small(_('Delete everything'), 'wipe')),
-  library: () => back(_('Profile'), 'profile') + h(_('My library'), 36, 2) + t(_('{0}. Only you can see this list.', plural(S.films.length, 'film')), 17, 500, 6) + `<div style="display:flex;gap:18px;margin:12px 0 10px;font-size:16px;font-weight:500"><span style="display:flex;gap:6px;align-items:center">${HEART} ${_('heart')}</span><span style="display:flex;gap:6px;align-items:center">${AGAIN} ${_('watched again')}</span></div><ul class="${S.films.length > 300 ? 'long' : ''}" style="list-style:none;margin:0;padding:0">${S.films.map(([a, y, r, ag, he]) => `<li style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;min-height:54px;padding:5px 0;border-top:2px solid #000"><div style="font-size:18px;font-weight:700;line-height:1.08;letter-spacing:-.2px;overflow-wrap:anywhere">${esc(a)} <span style="font-weight:500">${y ?? ''}</span></div><div style="display:flex;align-items:center;gap:7px;font-size:16px;font-weight:500">${r ? stars(r / 2, 16) : _('Not rated')}<span style="width:19px;display:flex">${he ? HEART : ''}</span><span style="width:19px;display:flex">${ag ? AGAIN : ''}</span></div></li>`).join('')}</ul>`,
+      between(ME ? `<div style="width:236px">${small(`${face(myHead(), 'win', 42, 'margin-right:10px')}${_('My profile')}`, 'profile')}</div>` : `<div style="width:236px">${small(_('I played before'), 'name')}</div>`, link(_('Credits'), 'credits'))),
+  name: () => back(...before()) + h(_('What is your Letterboxd username?'), 34, 10) + t(_('We get your films from your public profile. No password and no file are necessary.'), 18, 500, 12) + `<div style="margin-top:26px">${username()}</div>` + one(7, 'wink', 170, 34, -7) + foot(box(t(_('Everybody can use any public username. Use your own: the game shows this name.'), 16), 0, 1), '<div style="height:2px"></div>', big(_('Get my films'), 'films')),
+  getting: () => (S.job?.state === 'queued' ? h(queue()[0], 34, 40) + t(queue()[1], 18, 500, 10) + `<div aria-hidden="true" class="shrink" style="display:flex;justify-content:center;gap:10px;margin-top:60px">${face(1, 'calm', 130)}${face(5, 'huh', 150)}</div>`
+    : t(_('We get the films of'), 18, 500, 26) + lett(esc(S.typed.toUpperCase()), 90, 7, 8, 'h1') + bar(44) + list(progress(), 22) + `<div aria-hidden="true" class="shrink" style="display:flex;justify-content:center;margin-top:36px">${face(5, 'win', 150)}</div>`) + foot(small(_('Cancel'), 'cancel'), note(_('Keep this page open.'))),
+  ready: () => t(_('These are the films of'), 18, 500, 26) + lett(S.job.name.toUpperCase(), 90, 7, 8, 'h1') + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:26px 14px;margin-top:34px">${number(S.job.films, _('films'), 3)}${number(S.job.ratings, _('ratings'), 5)}${number(S.job.hearts, _('hearts'), 12)}</div>` + box(h(_('You are ready to play'), 22, 0, 'h2') + t(_('This phone remembers you. On a new phone, your username is sufficient.'), 17, 500, 6), 36) + foot(big(_('Continue'), 'mine'), small(_('This is not me'), 'notme')),
+  failed: () => { const [a, b] = reason(); return back(...before()) + h(a, 34, 10) + (few() ? list(has(), 22) : S.after === 'profile' ? '' : `<div style="margin-top:26px">${username()}</div>`) + box(h(_('What to do'), 22, 0, 'h2') + t(b, 17, 500, 6), 26) + one(...(REASONS[S.job.error] || [2, 'lose']), 150, 26, 8) + foot(big(_('Try again'), 'films')); },
+  profile: () => meTop() + t(counts(), 18, 700, 14) + `<div style="margin:16px 0">${small(_('Open my library'), 'library', true)}</div>` + section(_('Update my films'), updateText(), updateButton()) + deleteMine(_('This removes all your films from the server.')),
+  delete: () => back(_('Profile'), 'profile') + h(_('Delete all your data?'), 36, 14) + list(check(_('Your films'), _('deleted'), false) + check(_('Your ratings and hearts'), _('deleted'), false) + check(_('Your username'), _('deleted'), false), 22) + t(_('You cannot undo this. To play again, type your username again. Your Letterboxd account does not change.'), 18, 500, 20) + one(myHead(), 'lose', 150, 30, -6) + foot(big(_('Keep my data'), 'profile'), small(_('Delete everything'), 'wipe')),
+  library: () => back(_('Profile'), 'profile') + h(_('My library'), 36, 2) + t(_('{0}. Only you can see this list.', plural(S.films.length, 'film')), 17, 500, 6) + `<div style="display:flex;gap:6px;align-items:center;margin:12px 0 10px;font-size:16px;font-weight:500">${HEART} ${_('heart')}</div><ul class="${S.films.length > 300 ? 'long' : ''}" style="list-style:none;margin:0;padding:0">${S.films.map(([a, y, r, he]) => `<li style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;min-height:54px;padding:5px 0;border-top:2px solid #000"><div style="font-size:18px;font-weight:700;line-height:1.08;letter-spacing:-.2px;overflow-wrap:anywhere">${esc(a)} <span style="font-weight:500">${y ?? ''}</span></div><div style="display:flex;align-items:center;gap:7px;font-size:16px;font-weight:500">${r ? stars(r / 2, 16) : _('Not rated')}<span style="width:19px;display:flex">${he ? HEART : ''}</span></div></li>`).join('')}</ul>`,
   closed: () => back(_('Profile'), 'profile') + lett(_('CLOSED'), 110, 9, 26, 'h1') + h(_('Your library shows the answers'), 30, 28, 'h2') + t(_('You are in a game now. The library opens again when the game ends.'), 18, 500, 12) + one(4, 'shout', 190, 44, 6) + foot(big(_('Back to the game'), 'togame')),
-  credits: () => back(_('Home'), 'home') + h(_('Credits'), 36, 4) + `<div style="background:#0d253f;margin-top:22px;padding:28px 0;display:flex;justify-content:center;clip-path:${CUTS[0]}"><svg role="img" aria-label="TMDB, The Movie Database" width="190" height="190" viewBox="0 0 24 24"><path d="${TMDB}" fill="#01b4e4"/></svg></div>` + t('This product uses the TMDB API but is not endorsed or certified by TMDB.', 21, 700, 22) + t(_('The film posters come from TMDB.'), 18, 500, 12) + t(_('The film lists come from the Letterboxd file of each player.'), 18, 500, 12),
+  credits: () => back(_('Home'), 'home') + h(_('Credits'), 36, 4) + `<div style="background:#0d253f;margin-top:22px;padding:28px 0;display:flex;justify-content:center;clip-path:${CUTS[0]}"><svg role="img" aria-label="TMDB, The Movie Database" width="190" height="190" viewBox="0 0 24 24"><path d="${TMDB}" fill="#01b4e4"/></svg></div>` + t('This product uses the TMDB API but is not endorsed or certified by TMDB.', 21, 700, 22) + t(_('The film posters come from TMDB.'), 18, 500, 12) + t(_('The film lists come from the public Letterboxd profile of each player.'), 18, 500, 12),
   room: () => ({ lobby, started, end, game: () => G.phase === 'question' ? question() : revealed() })[R.screen](),
 };
 const deleteMine = (x) => section(_('Delete my data'), ME.playing ? _('You can do this when your game has ended.') : x, small(_('Delete my data#button'), 'delete').replace('<button', `<button ${ME.playing ? 'disabled style="opacity:.45"' : ''}`));
@@ -181,9 +180,7 @@ function moodOf(p) {                                                // all six e
   return moods[p.id].mood;
 }
 function blocked() {                                                 // why the host cannot start
-  const late = range0().filter((i) => L[i].notReady);
   if (n() < 3) return [n() === 1 ? _('Two more players are necessary') : _('One more player is necessary'), _('The minimum is 3 players. Share the code or the link.')];
-  if (late.length) return [late.length === 1 ? _('1 player is not ready') : _('{0} players are not ready', late.length), late.length > 2 ? _('They must import a complete file.') : late.length === 2 ? _('{0} and {1} must import a complete file.', ...late.map(you)) : _('{0} must import a complete file.', you(late[0]))];
   if (!(R.possible ?? R.count)) return [_('No question is possible'), _('The players have no film in common.')];
 }
 function start() {
@@ -198,7 +195,7 @@ function lobby() {
   const radios = `<fieldset class="soft" style="border:0;margin:12px 0 0;padding:0"><legend style="font-size:18px;font-weight:700;padding:0;margin-bottom:6px">${_('Number of questions')}</legend><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${[10, 15, 20].map((x, k) => `<label class="num${x === R.count ? ' on' : ''}" style="clip-path:${CUTS[k]}"><input type="radio" name="n" value="${x}" ${x === R.count ? 'checked' : ''}>${x}</label>`).join('')}</div></fieldset>`;
   // one place with a fixed height for the button or the reason why there is no button
   const slot = !host ? box(t(_('Waiting for {0} to start the game.', `<b>${R.hostName}</b>`), 19), 0) : no ? box(h(no[0], 21, 0, 'h2') + t(no[1], 16, 500, 3), 0, 0, '11px 14px 12px') : start();
-  return t(_('Room code'), 17, 700) + `<div class="shrink"><h1 aria-label="${R.code}" style="margin:5px -4px 0">${fit(R.code, 110, 6, 365)}</h1></div>` + `<div class="soft" style="margin-top:12px" id="share">${small(S.shared || _('Share the link'), 'share')}</div>` + h(n() === 1 ? _('You are the first player') : _('{0} players are here', n()), 22, 18, 'h2') + strip1 + `<div class="rows">` + grid(range0().slice(1).map((i) => plain(i, L[i].name, headOf(i), L[i].notReady ? _(L[i].notReady) : L[i].id === R.host ? _('host') : '', moodOf(L[i]))).join(''), 6, 9, 'ul') + '</div>' + (host ? radios : t(plural(R.count, 'question'), 20, 700, 20)) + foot(`<div class="act lob">${slot}</div>`) + tail(small(_('Leave the room'), 'leave'));
+  return t(_('Room code'), 17, 700) + `<div class="shrink"><h1 aria-label="${R.code}" style="margin:5px -4px 0">${fit(R.code, 110, 6, 365)}</h1></div>` + `<div class="soft" style="margin-top:12px" id="share">${small(S.shared || _('Share the link'), 'share')}</div>` + h(n() === 1 ? _('You are the first player') : _('{0} players are here', n()), 22, 18, 'h2') + strip1 + `<div class="rows">` + grid(range0().slice(1).map((i) => plain(i, L[i].name, headOf(i), L[i].id === R.host ? _('host') : '', moodOf(L[i]))).join(''), 6, 9, 'ul') + '</div>' + (host ? radios : t(plural(R.count, 'question'), 20, 700, 20)) + foot(`<div class="act lob">${slot}</div>`) + tail(small(_('Leave the room'), 'leave'));
 }
 
 // ---------- question
@@ -336,12 +333,7 @@ const waiting = (l, x) => wide.matches ? WIDE.waiting(l, x) : box(`<div style="d
 function tick() {
   if (Net.lost()) return;
   app.style.background = document.body.style.background = paper();
-  if (S.screen === 'reading') {
-    const s = (Date.now() - S.t0) / 1500, f = S.file, c = f?.counts, part = (a) => c && s >= a;
-    el('bar').style.width = `${Math.min(100, (c ? s : Math.min(s, .2)) * 100)}%`;
-    put('rows', list([[_('Watched films'), c?.films], [_('Ratings'), c?.ratings], [_('Diary'), c && _('{0} entries', c.entries)], [_('Hearts'), c?.hearts]].map(([a, x], k) => check(a, part((k + 1) / 4) ? x : k === 0 || part(k / 4) ? _('reading') : _('next'), part((k + 1) / 4) || null)).join(''), 26));
-    if (f && (s > 1.15 || !c)) page(f.state === 'complete' ? 'summary' : f.state);
-  } else if (S.screen === 'room' && G?.paused === null && G.phase === 'question') {
+  if (S.screen === 'room' && G?.paused === null && G.phase === 'question') {
     const v = G.voters, ok = done(), s = seconds(), wait = v.filter((i) => !ok.includes(i));
     put('clock', (wide.matches ? WIDE : { clock }).clock()); put('others', _('The others vote about you. {0} of {1} have confirmed.', ok.length, v.length));
     if (G.conf) put('wait', waiting(wait, _('You cannot change your vote now.')));
@@ -368,37 +360,48 @@ async function begin() {
   if (S.screen !== 'room' || !R) return;
   if (v?.screen === 'end' && !v.starting) act('lobby'); else if (G === null) draw();   // the lobby shows why a new game is not possible
 }
+/** Asks the server for the films of this username, and follows the import. After a reload, the same request finds the same import. */
+async function getFilms(name) {
+  const again = S.after === 'profile', run = S.run = {}, from = S.screen;
+  const r = await (again ? Net.ask('POST', 'me/import', {}) : Net.ask('POST', 'imports', { name }));
+  if (S.run !== run || S.screen !== from) return;                   // the player went to a different page
+  if (again && [401, 409].includes(r.status)) return DO.profile();  // 409: the films are new
+  let job = r.data || { state: 'failed', error: r.status === 422 ? 'not_found' : 'later' };
+  while (['queued', 'running'].includes(job.state)) {
+    if (S.screen === 'getting') { S.job = job; draw(); } else page('getting', { typed: name, job });
+    await Net.sleep(1500);
+    const on = () => S.run === run && S.screen === 'getting', news = on() && await Net.ask('GET', `imports/${name}`, undefined, on);
+    if (!news || !on()) return;
+    job = news.data || { state: 'failed', error: 'later' };
+  }
+  if (job.state === 'failed') page('failed', { typed: name, job }); else if (again) DO.profile(); else page('ready', { typed: name, job });
+}
 async function turnHead(d) {
   const f = freeHeads(), k = f[(f.indexOf(L[0].head) + d + f.length) % f.length]; L[0].head = k; draw(); act('head', { head: k });
 }
 const DO = {
   lang: (x) => { try { localStorage.lang = x; } catch { /* no storage: the language does not change */ } location.reload(); },
-  home: goHome, credits: () => page('credits'), delete: () => page('delete'), login: () => page('login', { typed: '' }), import: () => page('import'), reimport: () => page('import', { after: 'profile' }), none: () => {},
-  profile: async () => { page('profile', { feed: '' }); const was = JSON.stringify(ME); await account('GET', 'me'); if (S.screen !== 'profile') return; if (!ME) goHome(); else if (JSON.stringify(ME) !== was) draw(); },
-  create: () => ME?.ready ? create() : page('import', { after: 'create' }),
+  home: goHome, credits: () => page('credits'), delete: () => page('delete'), name: () => page('name', { after: S.code ? 'join' : '', typed: '' }), none: () => {},
+  profile: async () => { page('profile', { after: '' }); const was = JSON.stringify(ME); await account('GET', 'me'); if (S.screen !== 'profile') return; if (!ME) goHome(); else if (JSON.stringify(ME) !== was) draw(); },
+  create: () => ME ? create() : page('name', { after: 'create', typed: '' }),
   join: async () => {
     const code = el('code').value.trim().toUpperCase(), say = (x) => { document.querySelector('label[for=code]').textContent = x; el('code').focus(); };
     if (!/^[A-Z]{6}$/.test(code)) return say(_('Type the 6 letters'));
     S.note = '';
-    if (!ME) return page('import', { after: 'join', code });
+    if (!ME) return page('name', { after: 'join', code, typed: '' });
     const r = await Net.ask('POST', `rooms/${code}/join`, {});
     if (r.status === 404) say(_('No room has this code')); else if (r.status === 409) say(_('This room is full')); else if (r.status === 200) stay(r); else thrown(r.status);
   },
-  dologin: async () => {
-    const name = el('user').value.trim().slice(0, 30); if (!name) return el('user').focus();
-    const r = await account('POST', 'login', { name });
-    if (r.status !== 200) { S.typed = name; draw(); } else if (S.code) enter(S.code); else page('home');
+  films: () => {
+    const name = (el('user') ? el('user').value : S.typed).trim(); if (!name) return el('user').focus();
+    if (/^\w{2,15}$/.test(name)) getFilms(name); else page('failed', { typed: name.slice(0, 30), job: { error: 'not_found' } });
   },
-  select: () => { el('file').value = ''; el('file').click(); },
-  saved: async () => {
-    const f = S.file, r = await account('POST', 'import', { name: f.name, exported: f.exported, missing: null, films: f.films.map((x) => [x.title, x.year, x.rating, x.rewatch, x.heart]) });
-    S.file = null; if (r.status !== 200) return page('invalid');
-    if (S.after === 'create') create(); else if (S.after === 'join' && S.code) enter(S.code); else page(S.after === 'profile' ? 'profile' : 'home', { after: '' });
-  },
-  update: async (arg, b) => {
-    b.disabled = true; put('feed', _('Reading your diary...'));
-    const r = await account('POST', 'me/update', {}); S.feed = { 502: 'Letterboxd did not answer. Try again later.', 429: 'Wait one minute, then try again.' }[r.status] || '';
-    if (S.screen === 'profile') draw();
+  update: () => { S.after = 'profile'; getFilms(ME.name); },
+  cancel: () => S.after === 'profile' ? DO.profile() : page('name'),
+  notme: () => page('name', { typed: '' }),
+  mine: async () => {                                               // from now on, this phone remembers the player
+    const r = await account('POST', 'login', { name: S.job.name }); if (r.status !== 200) return page('name');
+    if (S.after === 'create') create(); else if (S.after === 'join' && S.code) enter(S.code); else page('home', { after: '' });
   },
   library: async () => {
     const r = await Net.ask('GET', 'me/library');
@@ -407,11 +410,6 @@ const DO = {
   togame: async () => { await account('GET', 'me'); if (ME?.room) enter(ME.room); else goHome(); },
   wipe: async () => { const r = await account('DELETE', 'me'); if (r.status === 409) return DO.profile(); ME = null; goHome(); },
   leave: () => { fetch(`/api/rooms/${S.code}/leave`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); goHome(); },
-  copy: async () => {
-    let x = _('Copied. Paste it in your browser');
-    try { await navigator.clipboard.writeText(`https://${PAGE}`); } catch { x = PAGE; }
-    put('copy', small(x, 'copy'));
-  },
   share: async () => {
     const url = `${location.origin}/${R.code}`, say = (x) => { S.shared = x; put('share', small(x, 'share')); };
     if (navigator.share && !wide.matches) { try { await navigator.share({ title: 'Who rated this?', text: `${_('Room code')}: ${R.code}`, url }); } catch { /* closed */ } return; }
@@ -428,31 +426,12 @@ const lost = () => { el('net').innerHTML = wide.matches ? WIDE.lost() : `${h(_('
 lost();
 Net.changed = () => { el('net').hidden = !Net.lost(); };
 
-async function read(file) {
-  const t0 = Date.now(); page('reading', { t0, file: null, fileName: file.name });
-  let f; try { f = Import.readExport(new Uint8Array(await file.arrayBuffer()), file.name); } catch { f = { state: 'invalid' }; }
-  if (S.screen !== 'reading' || S.t0 !== t0) return;   // cancelled
-  S.file = f;
-  if (f.state === 'incomplete') {                      // the username is known now: the friends in the lobby see what is missing
-    await account('POST', 'import', { name: f.name, exported: f.exported, missing: f.missing, films: [] });
-    if (S.after === 'join' && S.code && ME) Net.ask('POST', `rooms/${S.code}/join`, {}).then((r) => { if (r?.status === 200 && S.after === 'join') { S.live = true; follow(S.code); } });
-  }
-}
-el('file').addEventListener('change', (e) => { if (e.target.files[0]) read(e.target.files[0]); });
-// Drop the file on an import page.
-const mayDrop = () => ['import', 'invalid', 'incomplete'].includes(S.screen) && !Net.lost(), over = (on) => el('drop')?.classList.toggle('over', on);
-document.addEventListener('dragover', (e) => { e.preventDefault(); if (mayDrop()) over(true); else e.dataTransfer.dropEffect = 'none'; });
-document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) over(false); });
-document.addEventListener('drop', (e) => {
-  e.preventDefault(); over(false); const f = e.dataTransfer.files[0]; if (!f || !mayDrop()) return;
-  if (/\.zip$/i.test(f.name)) read(f); else page('invalid', { fileName: f.name });
-});
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   const [a, arg] = b.dataset.a.split(':'); if (Net.lost() && a !== 'retry') return;
   DO[a](arg, b);
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input.field')) DO[e.target.id === 'code' ? 'join' : 'dologin'](); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input.field')) DO[e.target.id === 'code' ? 'join' : 'films'](); });
 document.addEventListener('change', (e) => { if (e.target.name === 'n') { R.count = +e.target.value; draw(); act('count', { count: R.count }); } });
 // Slide a finger across the stars.
 let sliding = false;
@@ -471,9 +450,9 @@ document.fonts?.ready.then(size);
   const code = location.pathname.slice(1).toUpperCase(), was = history.state?.s, after = history.state?.after || '';
   S.code = code; S.after = after;
   draw(true);
-  if (ME && code && (ME.ready || was !== 'import')) enter(code, 'replaceState');
+  if (PASSING.includes(was) && history.state.name && (!ME || after === 'profile')) { page('getting', { typed: history.state.name, job: null }, 'replaceState'); getFilms(history.state.name); }   // the import continues on the server
+  else if (ME && code) enter(code, 'replaceState');
   else if (ME?.room && !code) enter(ME.room, 'replaceState');
-  else if (was === 'import' || PASSING.includes(was)) page('import', { after }, 'replaceState');
-  else if (was === 'credits' || was === 'login' && !ME || ME && ['profile', 'delete'].includes(was)) page(was, {}, 'replaceState');
+  else if (was === 'credits' || was === 'name' && !ME || ME && ['profile', 'delete'].includes(was)) page(was, {}, 'replaceState');
 }
 setInterval(tick, 200);

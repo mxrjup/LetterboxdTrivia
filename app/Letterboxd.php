@@ -8,10 +8,10 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/** The public RSS feed of a player. It is the only thing that the app requests from Letterboxd. */
+/** The public RSS feed of a player. It adds the new films between two full imports. */
 class Letterboxd
 {
-    /** @return ?list<array{title: string, year: ?int, rating: ?int, rewatch: bool, heart: bool, watched: ?string, published: CarbonImmutable}> null: no answer */
+    /** @return ?list<array{title: string, year: ?int, rating: ?int, heart: bool, published: CarbonImmutable}> null: no answer */
     public function feed(string $username): ?array
     {
         try {
@@ -53,14 +53,11 @@ class Letterboxd
                 continue;
             }
             $rating = (int) round((float) $film->memberRating * 2);
-            $watched = (string) $film->watchedDate;
             $entries[] = [
                 'title' => $title,
                 'year' => (int) $film->filmYear ?: null,
                 'rating' => $rating >= 1 && $rating <= 10 ? $rating : null,
-                'rewatch' => (string) $film->rewatch === 'Yes',
                 'heart' => (string) $film->memberLike === 'Yes',
-                'watched' => preg_match('/^\d{4}-\d\d-\d\d$/D', $watched) ? $watched : null,
                 'published' => $published,
             ];
         }

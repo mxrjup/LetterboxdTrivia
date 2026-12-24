@@ -50,15 +50,15 @@ class UsernameImportTest extends TestCase
         $this->postJson('/api/login', ['name' => 'lea_regarde'])->assertNotFound();
 
         $this->worker('imports/LEA_regarde', ['state' => 'done', 'name' => 'Lea_Regarde', 'films' => self::films()])->assertOk();
-        $this->getJson('/api/imports/lea_regarde')->assertJson(['state' => 'done', 'films' => 26, 'rated' => 25]);
-        $this->postJson('/api/login', ['name' => 'lea_regarde'])->assertOk()->assertJsonPath('player.name', 'Lea_Regarde')->assertJsonPath('player.ready', true);
+        $this->getJson('/api/imports/lea_regarde')->assertExactJson(['state' => 'done', 'name' => 'Lea_Regarde', 'films' => 26, 'ratings' => 25, 'hearts' => 1]);
+        $this->postJson('/api/login', ['name' => 'lea_regarde'])->assertOk()->assertJsonPath('player.name', 'Lea_Regarde');
         $player = Player::sole();
         $this->assertTrue($started->equalTo($player->exported_at), 'the RSS update starts at the start of the import');
         $films = $this->phone($player)->getJson('/api/me/library')->json('films');
-        $this->assertContains(['Not rated', 2020, null, false, false], $films);
-        $this->assertContains(['Film 1 (extended)', 2001, 2, false, true], $films);
+        $this->assertContains(['Not rated', 2020, null, false], $films);
+        $this->assertContains(['Film 1 (extended)', 2001, 2, true], $films);
 
-        $this->ask('lea_regarde')->assertExactJson(['state' => 'done']);
+        $this->ask('lea_regarde')->assertJson(['state' => 'done', 'films' => 26]);
         $this->worker('next')->assertNoContent();   // a known player is never read again only to log in
     }
 
@@ -72,9 +72,10 @@ class UsernameImportTest extends TestCase
         $this->travel(25)->hours();
         $this->worker('next');
         $this->phone($lea)->postJson('/api/me/import')->assertJson(['state' => 'queued']);
+        $this->getJson('/api/imports/lea_regarde')->assertJson(['state' => 'queued']);   // the saved library is not the answer now
         $this->worker('next')->assertExactJson(['name' => 'lea_regarde']);
         $this->worker('imports/lea_regarde', ['state' => 'done', 'name' => 'lea_regarde', 'films' => self::films()]);
-        $this->phone($lea)->getJson('/api/me')->assertJsonPath('player.films', 26);
+        $this->phone($lea)->getJson('/api/me')->assertJsonPath('player.films', 26)->assertJsonPath('player.refreshAt', now()->addDay()->getTimestampMs());
     }
 
     public function test_one_import_at_a_time_in_the_correct_order(): void

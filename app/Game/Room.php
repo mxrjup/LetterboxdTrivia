@@ -297,12 +297,8 @@ final class Room
 
     // ---------- what one phone may know
 
-    /**
-     * Before the reveal, this never contains the correct answer or the selection of another player.
-     *
-     * @param  array<int, ?string>  $notReady  player id => what is missing
-     */
-    public function view(int $me, int $now, array $notReady = []): array
+    /** Before the reveal, this never contains the correct answer or the selection of another player. */
+    public function view(int $me, int $now): array
     {
         $s = $this->s;
         $g = $s['game'];
@@ -320,8 +316,7 @@ final class Room
         $view = [
             'code' => $s['code'], 'now' => $now, 'screen' => $screen, 'me' => $me, 'host' => $s['host'], 'count' => $s['count'],
             'hostName' => $s['members'][$s['host']]['name'],
-            'players' => array_map(fn ($id, $p) => ['id' => $id, 'name' => $p['name'], 'head' => $p['head']]
-                + (array_key_exists($id, $notReady) && $screen === 'lobby' ? ['notReady' => $notReady[$id] ? "$notReady[$id] missing" : 'importing films'] : []), array_keys($people), $people),
+            'players' => array_map(fn ($id, $p) => ['id' => $id, 'name' => $p['name'], 'head' => $p['head']], array_keys($people), $people),
         ];
 
         return $view + match ($screen) {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Game\Room;
+use App\Imports;
 use App\Library;
 use App\Models\Player;
 use App\RoomStore;
@@ -37,9 +38,8 @@ abstract class Controller
 
         return ['player' => $player ? [
             'name' => $player->name,
-            'ready' => $player->ready,
-            'feedAt' => $player->feed_at?->getTimestampMs(),
-            'added' => $player->added,
+            'updatedAt' => max($player->exported_at, $player->feed_at)?->getTimestampMs(),
+            'refreshAt' => $player->exported_at?->addHours(Imports::REFRESH_HOURS)->getTimestampMs(),
             'room' => $room?->has($player->id) ? $player->room : null,
             'playing' => (bool) $room?->plays($player->id),
         ] + $this->library->counts($player) : null];

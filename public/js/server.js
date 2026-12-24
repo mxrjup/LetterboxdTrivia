@@ -8,10 +8,10 @@ const Net = (() => {
   // Gives { status, data, rtt }, or null if wanted() is not true any more.
   async function ask(method, path, body, wanted = () => true) {
     while (wanted()) {
-      const t = performance.now(), stop = new AbortController(), timer = setTimeout(() => stop.abort(), path === 'me/update' || /start$/.test(path) ? 30000 : 8000);
+      const t = performance.now(), stop = new AbortController(), timer = setTimeout(() => stop.abort(), /start$|join$|^rooms$/.test(path) ? 30000 : 8000);
       try {
         const r = await fetch(`/api/${path}`, { method, signal: stop.signal, cache: 'no-store', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
-        if (r.status === 429 && path !== 'me/update') { await sleep(2500); continue; }   // too many requests from this Wi-Fi: wait
+        if (r.status === 429 && !/import/.test(path)) { await sleep(2500); continue; }   // too many requests from this Wi-Fi: wait
         if (![500, 503, 504].includes(r.status)) {
           const data = r.ok ? await r.json() : null;
           fails = 0; Net.changed(); return { status: r.status, data, rtt: performance.now() - t };
