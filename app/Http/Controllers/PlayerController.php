@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Game\Room;
+use App\Imports;
 use App\Letterboxd;
 use App\Library;
 use App\Models\Player;
@@ -65,7 +66,8 @@ class PlayerController extends Controller
         return $this->answer($player);
     }
 
-    private static function film(mixed $row): array
+    /** The five values of a film, checked: title, year, rating in half stars, rewatch, heart. */
+    public static function film(mixed $row): array
     {
         [$title, $year, $rating, $rewatch, $heart] = is_array($row) && array_is_list($row) && count($row) === 5 ? $row : abort(422);
         $valid = is_string($title) && trim($title) !== '' && mb_check_encoding($title, 'UTF-8') && mb_strlen($title) <= 500
@@ -96,7 +98,7 @@ class PlayerController extends Controller
         return response()->json(['films' => $this->library->films($player)]);
     }
 
-    public function delete(Request $request): JsonResponse
+    public function delete(Request $request, Imports $imports): JsonResponse
     {
         $player = $this->mustPlayer($request);
         $rooms = $this->rooms->with($player->id);
@@ -104,6 +106,7 @@ class PlayerController extends Controller
         foreach (array_keys($rooms) as $code) {
             $this->rooms->change($code, fn (Room $room) => $room->forget($player->id, $this->rooms->now()));
         }
+        $imports->forget($player->name);
         $this->library->delete($player);
 
         return response()->json(['player' => null])->withCookie(cookie()->forget('player'));
