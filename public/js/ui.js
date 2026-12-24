@@ -6,6 +6,8 @@ const range = (n) => [...Array(n).keys()];
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);   // film titles and typed names are not our text
 // One paper switch, as for the number of questions.
 const languages = () => `<div id="lang" role="group" aria-label="Language, langue">${[['en', 'EN', 'English'], ['fr', 'FR', 'Fran\u00e7ais']].map(([l, x, name], k) => `<button type="button" class="num${(l === 'fr') === FRENCH ? ' on' : ''}" data-a="lang:${l}" lang="${l}" aria-label="${name}" aria-pressed="${(l === 'fr') === FRENCH}" style="clip-path:${CUTS[k]}">${x}</button>`).join('')}</div>`;
+// The round button on the home screen: a cut letter, on a tile that somebody tried to cut round.
+const dot = (s) => `<button type="button" id="dot" data-a="help" aria-label="${_('How to play')}" aria-haspopup="dialog" style="${s}"><svg aria-hidden="true" viewBox="0 0 100 100"><path d="M31 5 58 1 83 13 98 38 95 67 79 90 50 99 21 93 4 70 1 40 12 18Z" fill="#fff"/><path fill-rule="evenodd" transform="translate(28 15) rotate(5 22 35) scale(.097)" d="${GLYPHS['?'].p.map((l) => `M${l.join('L')}Z`).join('')}"/></svg></button>`;
 const br = (n) => n.replace(/_/g, '_<wbr>');
 const signed = (n) => n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : '0';
 const minus = (n) => String(n).replace('-', '\u2212');

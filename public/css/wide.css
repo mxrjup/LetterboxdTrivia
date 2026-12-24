@@ -17,5 +17,6 @@
 #lang{top:0;right:0;gap:8px}#lang .num{width:60px;height:50px;font-size:20px}
 #drop{height:440px;background:#fff;clip-path:polygon(1% 1%,99% 0,100% 98%,0 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 #drop.over{background:var(--vote);outline:4px solid #000;outline-offset:-16px}
+#help{width:820px}.sheet{padding:32px 34px 34px}#help ol{display:grid;grid-template-columns:1fr 1fr;gap:4px 34px;margin-top:8px}.score ul{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}
 /* Under the mouse, only the color of the paper changes: nothing moves. */
-@media (hover:hover){.big:hover,.small.inv:hover,.side:hover{background:#3d3d3d}.small:not(.inv):hover,.num:not(.on):hover,.paper[aria-pressed=false]:not(:disabled):hover .cut{background:#fff1b0!important}#rate>div:hover path[fill="#fff"]:first-child{fill:#fff1b0}}
+@media (hover:hover){#dot:hover path:first-child{fill:#fff1b0}#help button:hover,.big:hover,.small.inv:hover,.side:hover{background:#3d3d3d}.small:not(.inv):hover,.num:not(.on):hover,.paper[aria-pressed=false]:not(:disabled):hover .cut{background:#fff1b0!important}#rate>div:hover path[fill="#fff"]:first-child{fill:#fff1b0}}

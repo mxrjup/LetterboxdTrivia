@@ -104,7 +104,7 @@ function leave() { if (S.live) S.code = ''; S.live = false; turn++; R = G = null
 // ---------- pages, the address and the Back button of the phone
 const PASSING = ['getting', 'ready', 'failed', 'file'];                   // the steps of an import: one place in the history
 function page(screen, x = {}, how = 'pushState') {
-  const same = S.screen === screen;
+  const same = S.screen === screen; el('help').close();
   Object.assign(S, x, { screen });
   const url = screen === 'home' || !S.code ? '/' : `/${S.code}`;
   if (how) history[same || PASSING.includes(screen) || PASSING.includes(history.state?.s) ? 'replaceState' : how]({ s: screen, after: S.after, name: S.typed }, '', url);
@@ -121,6 +121,8 @@ addEventListener('popstate', (e) => {
 // ---------- screens that do not change much
 const myHead = () => ME ? [...ME.name].reduce((s, c) => s + c.charCodeAt(0), 0) % 8 : 0;   // the app does not save a character: the name gives one
 const logo = () => `<h1 aria-label="Who rated this?" style="margin:4px -4px 0;position:relative">${fit('WHO', 200, 5, 210)}${fit('RATED', 200, 8, 300, 'margin:3px 0 0 26px')}${fit('THIS?', 200, 11, 262, 'margin:3px 0 0 104px')}</h1>`;
+const lostPage = () => ['4', '4'].map((x, i) => tile(x, wide.matches ? 200 : 150, i + 4)).join(live(2, wide.matches ? 180 : 124, 1.5, ['huh', 'lose', 'shout']));   // the 0 of 404 is a head
+const goodbye = () => `<a class="big" href="/">${_('Back to the home page')}</a>`;
 const between = (a, b) => `<div style="display:flex;justify-content:space-between;align-items:center">${a}${b}</div>`;
 const section = (a, b, c) => `<div style="border-top:2px solid #000;padding:14px 0 16px">${h(a, 21, 0, 'h2')}${t(b, 16, 500, 3)}<div style="margin-top:10px">${c}</div></div>`;
 const meTop = () => `${back(_('Home'), 'home')}<div style="display:flex;align-items:center;gap:10px;margin-top:4px"><span style="flex:none">${face(myHead(), 'calm', 96)}</span><h1 aria-label="${ME.name}" style="margin:0">${fit(ME.name.toUpperCase(), 60, 7, 256)}</h1></div>`;
@@ -154,7 +156,7 @@ const onComputer = () => box(h(_('Or use your Letterboxd file'), 22, 0, 'h2') + 
 const REASONS = { not_found: [6, 'huh'], ratings: [7, 'huh'], empty: [7, 'huh'] };   // the character and the expression
 
 const SCREENS = {
-  home: () => `<svg aria-hidden="true" viewBox="-195 -430 390 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><path d="${RAYS}" fill="#fbcf45"/></svg>${languages()}<div class="shrink" style="position:relative">${logo()}${crowd()}</div>`
+  home: () => `<svg aria-hidden="true" viewBox="-195 -430 390 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><path d="${RAYS}" fill="#fbcf45"/></svg>${languages()}<div class="shrink" style="position:relative"><div style="position:relative">${logo()}${dot('left:10px;bottom:6px;width:78px')}</div>${crowd()}</div>`
     + foot(big(_('Create a game'), 'create'), `<div style="display:flex;gap:8px;align-items:flex-end;margin-top:4px"><div style="flex:1">${field('code', _(S.note || 'Room code'), S.code, _('6 letters'), 'text-transform:uppercase;letter-spacing:2px')}</div><div style="width:112px" class="join">${small(_('Join'), 'join', true)}</div></div>`,
       between(ME ? `<div style="width:236px">${small(`${face(myHead(), 'win', 42, 'margin-right:10px')}${_('My profile')}`, 'profile')}</div>` : `<div style="width:236px">${small(_('I played before'), 'name')}</div>`, link(_('Credits'), 'credits'))),
   name: () => back(...before()) + h(_('What is your Letterboxd username?'), 34, 10) + t(_('We get your films from your public profile. No password and no file are necessary.'), 18, 500, 12) + `<div style="margin-top:26px">${username()}</div>` + one(7, 'wink', 170, 34, -7) + foot(box(t(_('Everybody can use any public username. Use your own: the game shows this name.'), 16), 0, 1), '<div style="height:2px"></div>', big(_('Get my films'), 'films')),
@@ -168,6 +170,7 @@ const SCREENS = {
   library: () => back(_('Profile'), 'profile') + h(_('My library'), 36, 2) + t(_('{0}. Only you can see this list.', plural(S.films.length, 'film')), 17, 500, 6) + `<div style="display:flex;gap:6px;align-items:center;margin:12px 0 10px;font-size:16px;font-weight:500">${HEART} ${_('heart')}</div><ul class="${S.films.length > 300 ? 'long' : ''}" style="list-style:none;margin:0;padding:0">${S.films.map(([a, y, r, he]) => `<li style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;min-height:54px;padding:5px 0;border-top:2px solid #000"><div style="font-size:18px;font-weight:700;line-height:1.08;letter-spacing:-.2px;overflow-wrap:anywhere">${esc(a)} <span style="font-weight:500">${y ?? ''}</span></div><div style="display:flex;align-items:center;gap:7px;font-size:16px;font-weight:500">${r ? stars(r / 2, 16) : _('Not rated')}<span style="width:19px;display:flex">${he ? HEART : ''}</span></div></li>`).join('')}</ul>`,
   closed: () => back(_('Profile'), 'profile') + lett(_('CLOSED'), 110, 9, 26, 'h1') + h(_('Your library shows the answers'), 30, 28, 'h2') + t(_('You are in a game now. The library opens again when the game ends.'), 18, 500, 12) + one(4, 'shout', 190, 44, 6) + foot(big(_('Back to the game'), 'togame')),
   credits: () => back(_('Home'), 'home') + h(_('Credits'), 36, 4) + `<div style="background:#0d253f;margin-top:22px;padding:28px 0;display:flex;justify-content:center;clip-path:${CUTS[0]}"><svg role="img" aria-label="TMDB, The Movie Database" width="190" height="190" viewBox="0 0 24 24"><path d="${TMDB}" fill="#01b4e4"/></svg></div>` + t('This product uses the TMDB API but is not endorsed or certified by TMDB.', 21, 700, 22) + t(_('The film posters come from TMDB.'), 18, 500, 12) + t(_('The film lists come from the public Letterboxd profile of each player.'), 18, 500, 12),
+  missing: () => `<h1 aria-label="404" style="display:flex;justify-content:center;align-items:center;gap:8px;margin:34px 0 0">${lostPage()}</h1>` + `<div style="margin-top:44px">${ask2(_('Who lost'), _('THIS PAGE?'))}</div>` + t(_('Nobody found it. The address is wrong, or the page does not exist any more.'), 19, 500, 18) + foot(goodbye()),
   room: () => ({ lobby, started, end, game: () => G.phase === 'question' ? question() : revealed() })[R.screen](),
 };
 const deleteMine = (x) => section(_('Delete my data'), ME.playing ? _('You can do this when your game has ended.') : x, small(_('Delete my data#button'), 'delete').replace('<button', `<button ${ME.playing ? 'disabled style="opacity:.45"' : ''}`));
@@ -384,6 +387,7 @@ async function turnHead(d) {
 }
 const DO = {
   lang: (x) => { try { localStorage.lang = x; } catch { /* no storage: the language does not change */ } location.reload(); },
+  help: () => el('help').showModal(),
   home: goHome, credits: () => page('credits'), delete: () => page('delete'), name: () => page('name', { after: S.code ? 'join' : '', typed: '' }), none: () => {},
   profile: async () => { page('profile', { after: '' }); const was = JSON.stringify(ME); await account('GET', 'me'); if (S.screen !== 'profile') return; if (!ME) goHome(); else if (JSON.stringify(ME) !== was) draw(); },
   create: () => ME ? create() : page('name', { after: 'create', typed: '' }),
@@ -428,6 +432,14 @@ const DO = {
 };
 const lost = () => { el('net').innerHTML = wide.matches ? WIDE.lost() : `${h(_('No connection'), 24, 0, 'h2')}${t(_('Your phone tries again every few seconds. Your score is safe.'), 17, 500, 4)}<div style="margin-top:12px">${small(_('Try again now'), 'retry')}</div>`; };
 lost();
+{                                                                   // the window that explains the game. Its cross is a form, so it closes also without a connection
+  const step = (k, a, b) => `<li><span aria-hidden="true">${tile(String(k), 50, k + 3)}</span><div>${h(a, 21, 0, 'h3')}${t(b, 16, 500, 3)}</div></li>`;
+  const score = (a, b) => `<li><span>${a}</span><b>${b}</b></li>`;
+  el('help').innerHTML = `<div class="sheet"><form method="dialog"><button aria-label="${_('Close')}">${cross(22)}</button></form><h2 id="help-title" aria-label="${_('How to play')}">${fit(_('HOW TO PLAY'), 58, 9, 270)}</h2>
+    ${t(_('A film game for 3 to 8 friends. The questions come from your own Letterboxd films and ratings.'), 18, 700, 12)}
+    <ol>${step(1, _('Bring your films'), _('Type your Letterboxd username, one time only. You need 20 rated films.'))}${step(2, _('Meet in a room'), _('One player creates a game and shares the link or the 6 letters. The others join.'))}${step(3, _('Accuse your friends'), _('A film appears with a question, such as &quot;Who gave this film half a star?&quot;. You have 30 seconds to vote.'))}${step(4, _('See who was right'), _('All screens show the answer, the votes and the points. The best score at the end wins.'))}</ol>
+    <div class="score">${h(_('Points'), 21, 0, 'h3')}<ul>${score(_('Each correct friend'), '+3')}${score(_('Each wrong friend'), '\u22122')}${score(_('Nearest guess of a rating'), '+3')}${score(_('Who liked it more?'), _('+3 or −1'))}</ul></div></div>`;
+}
 Net.changed = () => { el('net').hidden = !Net.lost(); };
 
 async function read(file) {                                          // the ZIP export: nothing is sent before the player says that the name is correct
@@ -461,6 +473,7 @@ addEventListener('resize', () => { if (innerWidth !== width || !document.activeE
 wide.addEventListener('change', () => { lost(); draw(true); });     // the window became wide or narrow
 document.fonts?.ready.then(size);
 
+if (window.MISSING) { S.screen = 'missing'; draw(true); } else
 // ---------- open the app: directly back to the room, or to the page that was open before a reload
 {
   const code = location.pathname.slice(1).toUpperCase(), was = history.state?.s, after = history.state?.after || '';

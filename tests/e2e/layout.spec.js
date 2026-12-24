@@ -65,7 +65,7 @@ function pages() {
   return { home: [null, {}], 'home with a profile': [me, { note: 'No room has this code', code: 'WMWMWM' }], name: [null, {}], getting: [null, job()], 'getting at the start': [null, { typed: name, job: null }], 'getting next': [null, job({ state: 'queued', ahead: 1 })], 'getting queue': [null, job({ state: 'queued', ahead: 19 })],
     ready: [null, job({ state: 'done' })], 'failed not found': [null, failed('not_found')], 'failed ratings': [null, failed('ratings')], 'failed empty': [null, failed('empty', { films: 0, rated: 0 })], 'failed blocked': [null, failed('blocked')], 'failed update': [me, { ...failed('timeout'), after: 'profile' }],
     file: [null, failed('blocked')], 'file wrong': [null, { ...failed('blocked'), bad: { state: 'invalid' } }], 'file few': [null, { ...failed('blocked'), bad: { state: 'few', counts: { ratings: 19 } } }],
-    profile: [me, {}], 'profile after an update': [{ ...me, playing: true, refreshAt: Date.now() + 80_000_000 }, {}], delete: [me, {}], library: [me, { films }], closed: [me, {}], credits: [null, {}] };
+    profile: [me, {}], 'profile after an update': [{ ...me, playing: true, refreshAt: Date.now() + 80_000_000 }, {}], delete: [me, {}], library: [me, { films }], closed: [me, {}], credits: [null, {}], missing: [null, {}] };
 }
 const quiet = (page) => page.evaluate(() => { window.missing = []; if (FRENCH) Object.setPrototypeOf(FR, new Proxy({}, { get: (_, k) => { window.missing.push(k); } })); });
 
@@ -130,4 +130,31 @@ test('the stars follow the finger, and a vote can change until it is confirmed',
   await expect(page.locator('[data-a=confirm]')).toHaveText('Confirm no vote');
   await page.locator('[data-a="pick:0"]').tap(); await page.locator('[data-a=confirm]').tap();
   await expect(page.locator('[data-a="pick:3"]')).toBeDisabled(); expect(await selected()).toBe('0');
+});
+
+for (const lang of ['en', 'fr']) for (const [width, height] of [...SIZES, ...COMPUTERS]) test(`the help opens and closes on ${width}x${height}, ${lang}`, async ({ browser }, info) => {
+  const computer = width >= 900, context = await browser.newContext({ viewport: { width, height }, hasTouch: !computer, isMobile: !computer, deviceScaleFactor: 1 }); await speak(context, lang);
+  const page = await context.newPage(), help = page.locator('#help'), cross = help.locator('button'), open = () => page.locator('#dot')[computer ? 'click' : 'tap']();
+  await page.goto('/'); await quiet(page); await open(); await expect(help).toBeVisible();
+  await page.screenshot({ path: info.outputPath('help.png') });
+  const inside = () => page.evaluate(() => {                       // the sheet and the cross are on the screen, and no text goes out of the sheet at the side
+    const box = (e) => e.getBoundingClientRect(), sheet = box(document.querySelector('.sheet')), c = box(document.querySelector('#help button')), bad = [];
+    if (sheet.left < 0 || sheet.right > innerWidth || sheet.top < 0 || sheet.bottom > innerHeight + 1) bad.push('the sheet is off the screen');
+    if (c.top < sheet.top || c.right > sheet.right || c.width < 36) bad.push('the cross is off the sheet');
+    for (const e of document.querySelectorAll('.sheet h2 svg, .sheet h3, .sheet p, .sheet li')) if (box(e).left < sheet.left || box(e).right > sheet.right) bad.push(e.textContent);
+    if (box(document.querySelector('#help-title svg')).right > c.left) bad.push('the title is under the cross');
+    return bad;
+  });
+  expect(await inside()).toEqual([]);
+  await page.evaluate(() => { const s = document.querySelector('.sheet'); s.scrollTop = s.scrollHeight; });   // the cross stays when the text scrolls
+  expect(await inside()).toEqual([]);
+  await cross[computer ? 'click' : 'tap'](); await expect(help).toBeHidden();
+  await open(); await page.keyboard.press('Escape'); await expect(help).toBeHidden();
+});
+
+test('a wrong address shows the 404 page, and its button opens the home page', async ({ page }) => {
+  for (const path of ['/wrong', '/some/lost/page']) {
+    expect((await page.goto(path)).status()).toBe(404); await expect(page.locator('h1')).toHaveAttribute('aria-label', '404');
+  }
+  await page.locator('#app a').click(); await expect(page.locator('#dot')).toBeVisible(); expect(new URL(page.url()).pathname).toBe('/');
 });
