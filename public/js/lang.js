@@ -2,7 +2,7 @@
 const FR = {
   // help and the page for a wrong address
   'How to play': 'Comment jouer', 'HOW TO PLAY': 'COMMENT JOUER', Close: 'Fermer', 'A film game for 3 to 8 friends. The questions come from your own Letterboxd films and ratings.': 'Un jeu de films pour 3 à 8 amis. Les questions viennent de vos films et de vos notes Letterboxd.',
-  'Bring your films': 'Apporte tes films', 'Type your Letterboxd username, one time only. You need 20 rated films.': 'Tape ton pseudo Letterboxd, une seule fois. Il te faut 20 films notés.',
+  'Bring your films': 'Apporte tes films', 'Type your Letterboxd username, one time only. You need at least 20 rated films.': 'Tape ton pseudo Letterboxd, une seule fois. Il te faut au moins 20 films notés.',
   'Meet in a room': 'Retrouvez-vous', 'One player creates a game and shares the link or the 6 letters. The others join.': 'Un joueur crée une partie et partage le lien ou les 6 lettres. Les autres le rejoignent.',
   'Accuse your friends': 'Accuse tes amis', 'A film appears with a question, such as &quot;Who gave this film half a star?&quot;. You have 30 seconds to vote.': 'Un film apparaît avec une question, comme « Qui a mis une demi-étoile à ce film ? ». Tu as 30 secondes pour voter.',
   'See who was right': 'Découvre la réponse', 'All screens show the answer, the votes and the points. The best score at the end wins.': 'Tous les écrans montrent la réponse, les votes et les points. Le meilleur score gagne à la fin.',
