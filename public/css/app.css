@@ -43,8 +43,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,label:focus-within{outl
 @media (prefers-reduced-motion:reduce){.mv,.ar{animation:none}}
 .still .mv,.still .ar{animation:none}
 .long li{content-visibility:auto;contain-intrinsic-size:auto 54px}
-/* The help: a round button on the home screen, and a sheet of paper over the page. */
-#dot{position:absolute;z-index:1;top:20px;right:132px;width:46px;border:0;padding:0;background:none}#dot svg{display:block;transform:rotate(-7deg)}
+/* The help: a round button on the home screen, and a sheet of paper over the page. The button is small, so it has a hidden edge that a finger can touch. */
+#dot{position:absolute;z-index:1;top:31px;right:134px;width:23px;border:0;padding:0;background:none}#dot::after{content:'';position:absolute;inset:-11px}#dot svg{display:block;transform:rotate(-7deg)}
 html:has(#help[open]){overflow:hidden}
 #help{width:366px;max-width:none;max-height:calc(100svh/var(--z) - 24px);margin:auto;padding:0;border:0;background:none;color:#000;zoom:var(--z);overflow:hidden;clip-path:polygon(0 .6%,99% 0,100% 99.2%,1% 100%)}
 #help[open]{display:flex}#help::backdrop{background:rgba(0,0,0,.65)}

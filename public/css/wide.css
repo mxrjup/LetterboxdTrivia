@@ -14,7 +14,7 @@
 .num{height:62px;font-size:28px}.side{width:60px;height:74px}
 #rate{margin:0!important}
 #net{padding:18px 0 26px}#net>div{max-width:none;width:1120px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;zoom:var(--z)}
-#dot{top:0;right:138px;width:50px}#lang{top:0;right:0;gap:8px}#lang .num{width:60px;height:50px;font-size:20px}
+#dot{top:12px;right:140px;width:25px}#lang{top:0;right:0;gap:8px}#lang .num{width:60px;height:50px;font-size:20px}
 #drop{height:440px;background:#fff;clip-path:polygon(1% 1%,99% 0,100% 98%,0 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 #drop.over{background:var(--vote);outline:4px solid #000;outline-offset:-16px}
 #help{width:820px}.sheet{padding:32px 34px 34px}#help ol{display:grid;grid-template-columns:1fr 1fr;gap:4px 34px;margin-top:8px}.score ul{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}
