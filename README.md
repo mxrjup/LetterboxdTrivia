@@ -92,6 +92,8 @@ Two things change a library later. "Update" in the profile reads all films again
 
 The app and the worker have the same secret, `WORKER_KEY`. Without a worker, new players see "We cannot get your films now", and all players with a library can play.
 
+**The second way:** only when Letterboxd or the worker does not answer, that page also offers the ZIP file that a member can export from Letterboxd. This works on a computer only, because the export does not work on phones: a phone shows what to do. `public/js/import.js` reads the file in the browser and sends only the username, titles, years, ratings and hearts.
+
 ## Install
 
 You need PHP 8.3 or newer, and Composer. On Ubuntu or Debian:
@@ -147,7 +149,7 @@ To update the app later, run `bash ~/sites/who-rated-this/deploy.sh` again. To r
 ```sh
 vendor/bin/phpunit        # server: questions, points, selection, rooms, posters, RSS, delete
 npm install
-npm run test:french       # the French texts
+npm run test:french       # the French texts, and the rules of the ZIP file
 npx playwright install chromium
 npm run test:phones       # full games with phones and computers, in English and French, and the longest cases in 12 sizes
 ```
@@ -159,6 +161,7 @@ The tests use invented players, invented TMDB and Letterboxd servers, and an inv
 | Part | Files |
 |---|---|
 | Import by username | `app/Imports.php`, `app/Http/Controllers/ImportController.php` |
+| Import of the ZIP file | `public/js/import.js` |
 | Library, RSS, posters | `app/Library.php`, `app/Letterboxd.php`, `app/Tmdb.php` |
 | Rules: questions and points, selection, live game | `app/Game/Question.php`, `Picker.php`, `Room.php` |
 | Screens on a phone, and what each button does | `public/js/app.js`, `public/js/ui.js`, `public/css/app.css` |

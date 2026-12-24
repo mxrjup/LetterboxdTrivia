@@ -21,6 +21,7 @@ async function work() {
   const job = await ask('next'); if (!job) return sleep(100);
   const { name } = job, say = (x) => ask(`imports/${name}`, x), few = name.startsWith('few'), p = players.find((x) => name.startsWith(x.name.slice(0, 7))) || players[3];
   if (name.startsWith('nobody')) return say({ state: 'failed', error: 'not_found' });
+  if (name.startsWith('down')) return say({ state: 'failed', error: 'timeout' });   // not 'blocked': that stops the imports of all tests
   if (name.startsWith('slow')) for (const page of [1, 2, 3, 4]) { await say({ state: 'running', page, pages: 5, count: page * 72 }); await sleep(1500); }
   await say({ state: 'done', name, films: p.films.map((f, i) => [f.title, f.year, few ? (i < 12 ? 6 : null) : f.rating, f.heart]) });
 }

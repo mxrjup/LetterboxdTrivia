@@ -14,6 +14,7 @@ Route::prefix('api')->group(function () {
     Route::post('login', [PlayerController::class, 'login'])->middleware($limit('30,1').',login');
 
     Route::post('imports', [ImportController::class, 'start'])->middleware($limit('20,10').',imports');
+    Route::post('import', [ImportController::class, 'file'])->middleware($limit('30,1').',import');
     Route::get('imports/{name}', [ImportController::class, 'show'])->where('name', '\w{2,15}');
     Route::post('me/import', [ImportController::class, 'refresh'])->middleware($limit('20,10').',imports');
 

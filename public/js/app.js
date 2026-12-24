@@ -102,7 +102,7 @@ function thrown(status) {                                           // the room 
 function leave() { if (S.live) S.code = ''; S.live = false; turn++; R = G = null; }   // a code from a link stays in the field
 
 // ---------- pages, the address and the Back button of the phone
-const PASSING = ['getting', 'ready', 'failed'];                     // the steps of an import: one place in the history
+const PASSING = ['getting', 'ready', 'failed', 'file'];                   // the steps of an import: one place in the history
 function page(screen, x = {}, how = 'pushState') {
   const same = S.screen === screen;
   Object.assign(S, x, { screen });
@@ -149,6 +149,8 @@ function reason() {                                                 // title, wh
 }
 const has = () => check(_('Watched films'), S.job.films) + check(_('Ratings'), _('{0} of {1}', S.job.rated, HALF), false);
 const before = () => S.after === 'profile' ? [_('Profile'), 'profile'] : [_('Back'), 'home'];
+const byFile = () => ['blocked', 'timeout', 'offline', 'format'].includes(S.job.error);   // Letterboxd or the worker does not answer: the ZIP export is the second way
+const onComputer = () => box(h(_('Or use your Letterboxd file'), 22, 0, 'h2') + t(_('You must do this on a computer: the Letterboxd export does not work on phones.'), 17, 700, 6) + t(_('On the computer, open {0} in a large window and type your username. If it does not work there, select &quot;Use my Letterboxd file&quot;.', `<b>${location.host}</b>`), 17, 500, 8) + t(_('After that, type your username again on this phone.'), 17, 500, 8), 12, 1);
 const REASONS = { not_found: [6, 'huh'], ratings: [7, 'huh'], empty: [7, 'huh'] };   // the character and the expression
 
 const SCREENS = {
@@ -159,7 +161,8 @@ const SCREENS = {
   getting: () => (S.job?.state === 'queued' ? h(queue()[0], 34, 40) + t(queue()[1], 18, 500, 10) + `<div aria-hidden="true" class="shrink" style="display:flex;justify-content:center;gap:10px;margin-top:60px">${face(1, 'calm', 130)}${face(5, 'huh', 150)}</div>`
     : t(_('We get the films of'), 18, 500, 26) + lett(esc(S.typed.toUpperCase()), 90, 7, 8, 'h1') + bar(44) + list(progress(), 22) + `<div aria-hidden="true" class="shrink" style="display:flex;justify-content:center;margin-top:36px">${face(5, 'win', 150)}</div>`) + foot(small(_('Cancel'), 'cancel'), note(_('Keep this page open.'))),
   ready: () => t(_('These are the films of'), 18, 500, 26) + lett(S.job.name.toUpperCase(), 90, 7, 8, 'h1') + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:26px 14px;margin-top:34px">${number(S.job.films, _('films'), 3)}${number(S.job.ratings, _('ratings'), 5)}${number(S.job.hearts, _('hearts'), 12)}</div>` + box(h(_('You are ready to play'), 22, 0, 'h2') + t(_('This phone remembers you. On a new phone, your username is sufficient.'), 17, 500, 6), 36) + foot(big(_('Continue'), 'mine'), small(_('This is not me'), 'notme')),
-  failed: () => { const [a, b] = reason(); return back(...before()) + h(a, 34, 10) + (few() ? list(has(), 22) : S.after === 'profile' ? '' : `<div style="margin-top:26px">${username()}</div>`) + box(h(_('What to do'), 22, 0, 'h2') + t(b, 17, 500, 6), 26) + one(...(REASONS[S.job.error] || [2, 'lose']), 150, 26, 8) + foot(big(_('Try again'), 'films')); },
+  failed: () => { const [a, b] = reason(); return back(...before()) + h(a, 34, 10) + (few() ? list(has(), 22) : S.after === 'profile' ? '' : `<div style="margin-top:26px">${username()}</div>`) + box(h(_('What to do'), 22, 0, 'h2') + t(b, 17, 500, 6), 26) + (byFile() ? onComputer() : '') + one(...(REASONS[S.job.error] || [2, 'lose']), 150, 26, 8) + foot(big(_('Try again'), 'films')); },
+  file: () => SCREENS.failed(),                                     // the window became narrow: the file page is only for computers
   profile: () => meTop() + t(counts(), 18, 700, 14) + `<div style="margin:16px 0">${small(_('Open my library'), 'library', true)}</div>` + section(_('Update my films'), updateText(), updateButton()) + deleteMine(_('This removes all your films from the server.')),
   delete: () => back(_('Profile'), 'profile') + h(_('Delete all your data?'), 36, 14) + list(check(_('Your films'), _('deleted'), false) + check(_('Your ratings and hearts'), _('deleted'), false) + check(_('Your username'), _('deleted'), false), 22) + t(_('You cannot undo this. To play again, type your username again. Your Letterboxd account does not change.'), 18, 500, 20) + one(myHead(), 'lose', 150, 30, -6) + foot(big(_('Keep my data'), 'profile'), small(_('Delete everything'), 'wipe')),
   library: () => back(_('Profile'), 'profile') + h(_('My library'), 36, 2) + t(_('{0}. Only you can see this list.', plural(S.films.length, 'film')), 17, 500, 6) + `<div style="display:flex;gap:6px;align-items:center;margin:12px 0 10px;font-size:16px;font-weight:500">${HEART} ${_('heart')}</div><ul class="${S.films.length > 300 ? 'long' : ''}" style="list-style:none;margin:0;padding:0">${S.films.map(([a, y, r, he]) => `<li style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;min-height:54px;padding:5px 0;border-top:2px solid #000"><div style="font-size:18px;font-weight:700;line-height:1.08;letter-spacing:-.2px;overflow-wrap:anywhere">${esc(a)} <span style="font-weight:500">${y ?? ''}</span></div><div style="display:flex;align-items:center;gap:7px;font-size:16px;font-weight:500">${r ? stars(r / 2, 16) : _('Not rated')}<span style="width:19px;display:flex">${he ? HEART : ''}</span></div></li>`).join('')}</ul>`,
@@ -398,10 +401,11 @@ const DO = {
   },
   update: () => { S.after = 'profile'; getFilms(ME.name); },
   cancel: () => S.after === 'profile' ? DO.profile() : page('name'),
+  failed: () => page('failed'), file: () => page('file', { bad: null }), select: () => { el('file').value = ''; el('file').click(); },
   notme: () => page('name', { typed: '' }),
   mine: async () => {                                               // from now on, this phone remembers the player
-    const r = await account('POST', 'login', { name: S.job.name }); if (r.status !== 200) return page('name');
-    if (S.after === 'create') create(); else if (S.after === 'join' && S.code) enter(S.code); else page('home', { after: '' });
+    const r = await (S.job.file ? account('POST', 'import', S.job.file) : account('POST', 'login', { name: S.job.name })); if (r.status !== 200) return page('name');
+    if (S.after === 'create') create(); else if (S.after === 'join' && S.code) enter(S.code); else page(S.after === 'profile' ? 'profile' : 'home', { after: '' });
   },
   library: async () => {
     const r = await Net.ask('GET', 'me/library');
@@ -425,6 +429,18 @@ const DO = {
 const lost = () => { el('net').innerHTML = wide.matches ? WIDE.lost() : `${h(_('No connection'), 24, 0, 'h2')}${t(_('Your phone tries again every few seconds. Your score is safe.'), 17, 500, 4)}<div style="margin-top:12px">${small(_('Try again now'), 'retry')}</div>`; };
 lost();
 Net.changed = () => { el('net').hidden = !Net.lost(); };
+
+async function read(file) {                                          // the ZIP export: nothing is sent before the player says that the name is correct
+  let f; try { f = Import.readExport(new Uint8Array(await file.arrayBuffer()), file.name); } catch { f = { state: 'invalid' }; }
+  if (S.screen !== 'file') return;
+  if (f.state !== 'complete') return page('file', { bad: { ...f, file: file.name } });
+  page('ready', { job: { state: 'done', name: f.name, ...f.counts, file: { name: f.name, exported: f.exported, films: f.films.map((x) => [x.title, x.year, x.rating, x.heart]) } } });
+}
+el('file').addEventListener('change', (e) => { if (e.target.files[0]) read(e.target.files[0]); });
+const over = (on) => el('drop')?.classList.toggle('over', on);
+document.addEventListener('dragover', (e) => { e.preventDefault(); if (el('drop')) over(true); else e.dataTransfer.dropEffect = 'none'; });
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) over(false); });
+document.addEventListener('drop', (e) => { e.preventDefault(); over(false); if (el('drop') && e.dataTransfer.files[0]) read(e.dataTransfer.files[0]); });
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;

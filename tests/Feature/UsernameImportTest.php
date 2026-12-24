@@ -138,6 +138,22 @@ class UsernameImportTest extends TestCase
         $this->assertSame(0, Player::count());
     }
 
+    public function test_the_file_is_the_second_way(): void
+    {
+        $file = ['name' => 'First', 'exported' => now()->subDays(2)->toIso8601String(), 'films' => self::films()];
+        $this->ask('first')->assertJson(['error' => 'offline']);
+        foreach ([['films' => self::films(19)], ['films' => [['A', 2000, 11, false]]], ['name' => '../x'], ['exported' => 'x']] as $wrong) {
+            $this->postJson('/api/import', $wrong + $file)->assertUnprocessable();
+        }
+        $this->assertSame(0, Player::count());
+
+        $this->postJson('/api/import', $file)->assertOk()->assertCookie('player')->assertJsonPath('player.name', 'First')->assertJsonPath('player.films', 26);
+        $this->assertTrue(Player::sole()->exported_at->equalTo(now()->subDays(2)), 'the RSS update adds what is newer than the file');
+        $this->ask('first')->assertJson(['state' => 'done', 'films' => 26]);
+        $this->postJson('/api/import', ['exported' => now()->addYear()->toIso8601String(), 'films' => self::films(30)] + $file)->assertJsonPath('player.films', 31);
+        $this->assertTrue(Player::sole()->exported_at->equalTo(now()));
+    }
+
     public function test_a_full_queue(): void
     {
         $this->worker('next');

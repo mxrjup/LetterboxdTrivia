@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { phone, cast, lobby, importFilms } = require('./phones.js');
+const { phone, cast, lobby, importFilms, RUN } = require('./phones.js');
 
 // The correct answer and the points, calculated a second time from the invented players, without the code of the app.
 const did = (p, film) => p.films.find((f) => f.title === film.title && f.year === film.year);
@@ -171,6 +171,26 @@ test('the import: wrong names, few ratings, a reload, cancel, and a different pe
   await d.importFilms(late); await d.until(() => R?.screen === 'lobby'); expect((await d.state()).code).toBe(code); expect((await d.state()).names[0]).toBe(late.name);
   await d.tap('[data-a=leave]'); await phones[0].until(() => R.players.length === 3, null, 5000);
   for (const p of [...phones, d]) expect(p.errors).toEqual([]);
+});
+
+test('Letterboxd does not answer: the file is the second way, on a computer only', async ({ browser }) => {
+  const { zip, fileName } = require('../fixtures/zip.js'), name = `down_${RUN}${test.info().repeatEachIndex}`, player = { ...cast('j')[0], name };
+  const p = await phone(browser, 0); await p.page.goto('/'); await p.tap('[data-a=create]');
+  await p.type('nobody_here'); await p.sees('No Letterboxd member has this name'); await expect(p.page.locator('#app')).not.toContainText('Letterboxd file');
+  await p.type(name); await p.sees('You must do this on a computer'); await expect(p.page.locator('[data-a=file]')).toHaveCount(0);
+
+  const a = await phone(browser, 0, PC), select = (file, buffer) => a.page.locator('#file').setInputFiles({ name: file, mimeType: 'application/zip', buffer: Buffer.from(buffer) });
+  await a.page.goto('/'); await a.tap('[data-a=create]'); await a.type(name); await a.tap('[data-a=file]'); await a.sees('Drop your ZIP file here');
+  await expect(a.page.locator('#app a')).toHaveAttribute('href', 'https://letterboxd.com/settings/data/');
+  await select('photos.zip', 'hello'); await a.sees('This is not a Letterboxd export');
+  await select('few.zip', zip({ ...player, films: player.films.map((f, i) => ({ ...f, rating: i < 12 ? 5 : null })) })); await a.sees('Your file has 12 of 20');
+  await a.page.evaluate(([file, bytes]) => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(bytes)], file)); document.dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); }, [fileName(name), [...zip(player)]]);
+  await a.sees('These are the films of'); expect((await a.context.request.get(`/api/imports/${name}`).then((r) => r.json())).state).toBe('failed');   // nothing is saved before "Continue"
+  await a.tap('[data-a=mine]'); await a.until(() => R?.screen === 'lobby');
+
+  await p.tap('[data-a=films]'); await p.sees('These are the films of'); await p.tap('[data-a=mine]'); await p.until(() => R?.screen === 'lobby');
+  expect((await p.state()).me).toBe((await a.state()).me); expect(await p.page.evaluate(async () => { await account('GET', 'me'); return ME.films; })).toBe(player.films.length + 1);   // the RSS feed added the film that is newer than the file
+  for (const q of [a, p]) expect(q.errors).toEqual([]);
 });
 
 test('the host leaves and comes back, and a full room', async ({ browser }) => {

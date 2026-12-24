@@ -49,7 +49,7 @@ const t = (x, size = 17, w = 500, mt = 0, s = '') => `<p style="margin:${mt}px 0
 const h = (x, size = 30, mt = 0, tag = 'h1') => `<${tag} style="margin:${mt}px 0 0;font-size:${size}px;line-height:1.02;letter-spacing:-.6px;font-weight:700">${x}</${tag}>`;
 const lett = (x, maxH = 84, seed = 3, mt = 0, tag = 'span') => `<${tag} aria-label="${x}" style="display:block;margin:${mt}px -4px 0">${fit(x, maxH, seed, 366)}</${tag}>`;
 const big = (x, a, id = '') => `<button type="button" class="big" ${id && `id="${id}"`} data-a="${a}">${x}</button>`;
-const small = (x, a, inv) => `<button type="button" class="small${inv ? ' inv' : ''}" data-a="${a}">${x}</button>`;
+const small = (x, a, inv) => a.startsWith('https:') ? `<a class="small" href="${a}" target="_blank" rel="noopener">${x}</a>` : `<button type="button" class="small${inv ? ' inv' : ''}" data-a="${a}">${x}</button>`;
 const link = (x, a) => `<button type="button" class="link" data-a="${a}">${x}</button>`;
 const back = (x, a) => `<button type="button" class="link" style="gap:6px;margin-top:-8px" data-a="${a}"><svg aria-hidden="true" width="12" height="18" viewBox="0 0 12 18"><path d="M10 2 3 9l7 7" fill="none" stroke="#000" stroke-width="4"/></svg>${x}</button>`;
 const tail = (x) => `</div><div class="tail">${x}`;                    // below the footer, visible at the end of the scroll

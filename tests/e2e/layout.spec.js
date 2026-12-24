@@ -64,6 +64,7 @@ function pages() {
   const films = [["Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb", 1964, 9, true], ['Donaudampfschifffahrtsgesellschaft', null, null, false], ['Night of the Day of the Dawn of the Son of the Bride of the Return of the Revenge of the Terror of the Attack of the Evil, Mutant, Hellbound, Flesh-Eating Living Dead', 1991, 1, true]];
   return { home: [null, {}], 'home with a profile': [me, { note: 'No room has this code', code: 'WMWMWM' }], name: [null, {}], getting: [null, job()], 'getting at the start': [null, { typed: name, job: null }], 'getting next': [null, job({ state: 'queued', ahead: 1 })], 'getting queue': [null, job({ state: 'queued', ahead: 19 })],
     ready: [null, job({ state: 'done' })], 'failed not found': [null, failed('not_found')], 'failed ratings': [null, failed('ratings')], 'failed empty': [null, failed('empty', { films: 0, rated: 0 })], 'failed blocked': [null, failed('blocked')], 'failed update': [me, { ...failed('timeout'), after: 'profile' }],
+    file: [null, failed('blocked')], 'file wrong': [null, { ...failed('blocked'), bad: { state: 'invalid' } }], 'file few': [null, { ...failed('blocked'), bad: { state: 'few', counts: { ratings: 19 } } }],
     profile: [me, {}], 'profile after an update': [{ ...me, playing: true, refreshAt: Date.now() + 80_000_000 }, {}], delete: [me, {}], library: [me, { films }], closed: [me, {}], credits: [null, {}] };
 }
 const quiet = (page) => page.evaluate(() => { window.missing = []; if (FRENCH) Object.setPrototypeOf(FR, new Proxy({}, { get: (_, k) => { window.missing.push(k); } })); });
@@ -79,7 +80,7 @@ for (const lang of ['en', 'fr']) for (const [width, height] of [...SIZES, ...COM
     await page.screenshot({ path: info.outputPath(`${name.replace(/\W+/g, '-')}.png`), fullPage: true });
   };
   for (const name of await page.evaluate(`Object.keys((${pages})())`)) {
-    await page.evaluate(`(() => { const [me, x] = (${pages})()[${JSON.stringify(name)}]; ME = me; Object.assign(S, { code: '', note: '', typed: '', job: null, after: '', screen: ${JSON.stringify(name.split(' ')[0])} }, x); draw(true); })()`);
+    await page.evaluate(`(() => { const [me, x] = (${pages})()[${JSON.stringify(name)}]; ME = me; Object.assign(S, { code: '', note: '', typed: '', job: null, bad: null, after: '', screen: ${JSON.stringify(name.split(' ')[0])} }, x); draw(true); })()`);
     await page.waitForTimeout(40); await look(name);
   }
   for (const name of await page.evaluate(`Object.keys((${states})())`)) {

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Imports;
+use App\Library;
 use App\Models\Player;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -43,6 +45,22 @@ class ImportController extends Controller
         abort_if($player->exported_at > now()->subHours(Imports::REFRESH_HOURS), 409);
 
         return response()->json($imports->start($player->name));
+    }
+
+    /** The second way, if Letterboxd or the worker does not answer: the browser read the ZIP export of the player. */
+    public function file(Request $request, Imports $imports): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'regex:'.Player::NAME],
+            'exported' => ['required', 'date'],
+            'films' => ['required', 'array', 'max:50000'],
+        ]);
+        $films = array_map(self::film(...), array_values($data['films']));
+        abort_if(count(array_filter(array_column($films, 'rating'))) < Library::RATED_MINIMUM, 422);
+        $player = $this->library->replace($data['name'], $films, CarbonImmutable::parse($data['exported'])->utc()->min(now()));
+        $imports->forget($data['name']);   // also the failed import by username
+
+        return $this->answer($player);
     }
 
     public function next(Imports $imports): JsonResponse|Response

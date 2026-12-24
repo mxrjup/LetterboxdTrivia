@@ -39,4 +39,4 @@ async function lobby(browser, mark, count = 4, kinds = []) {
   await phones[0].until((n) => R.players.length === n, count);
   return { phones, people, code };
 }
-module.exports = { phone, cast, lobby, importFilms };
+module.exports = { phone, cast, lobby, importFilms, RUN };
