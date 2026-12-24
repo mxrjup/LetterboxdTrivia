@@ -158,3 +158,12 @@ test('a wrong address shows the 404 page, and its button opens the home page', a
   }
   await page.locator('#app a').click(); await expect(page.locator('#dot')).toBeVisible(); expect(new URL(page.url()).pathname).toBe('/');
 });
+
+test('the blue character moves during the import, and news from the server does not stop it', async ({ page }) => {
+  await page.goto('/');
+  const news = (film) => page.evaluate((n) => { Object.assign(S, { screen: 'getting', typed: 'invented', job: { state: 'running', page: 1, pages: 5, films: n } }); draw(n === 0); }, film);
+  await news(0); await page.evaluate(() => { window.blue = document.querySelector('.live'); });
+  const pose = () => page.evaluate(() => blue.isConnected && blue.style.transform), seen = new Set();
+  for (let i = 1; i < 12; i++) { await news(i); seen.add(await pose()); await page.waitForTimeout(500); }
+  expect(seen.has(false)).toBe(false); expect(seen.size).toBeGreaterThan(2);
+});
