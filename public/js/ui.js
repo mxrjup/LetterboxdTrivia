@@ -64,7 +64,7 @@ const one = (k, m, w, mt, r) => `<div aria-hidden="true" class="shrink" style="d
 const cross = (s) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 20 20" style="display:block"><path d="M2 2 18 18M17 1 3 19" stroke="#fff" stroke-width="5"/></svg>`;
 const OK = '<svg aria-hidden="true" width="22" height="20" viewBox="0 0 22 20" style="flex:none"><path d="M2 10 9 17 20 2" fill="none" stroke="currentColor" stroke-width="5"/></svg>';
 const NO = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex:none"><path d="M2 2 18 18M17 1 3 19" stroke="currentColor" stroke-width="5"/></svg>';
-const HEART = '<svg role="img" aria-label="' + _('heart') + '" width="19" height="18" viewBox="0 0 20 19"><path d="M10 18 1 9C-1 4 4-1 9 3l1 2 2-2c5-4 9 1 7 6Z" fill="#000"/></svg>';
+const HEART = '<svg role="img" aria-label="' + _('liked') + '" width="19" height="18" viewBox="0 0 20 19"><path d="M10 18 1 9C-1 4 4-1 9 3l1 2 2-2c5-4 9 1 7 6Z" fill="#000"/></svg>';
 const check = (a, b, ok = true) => `<li style="display:flex;align-items:center;gap:12px;min-height:50px;border-top:2px solid #000;font-size:18px"><span style="width:24px">${ok === true ? OK : ok === false ? NO : ''}</span><b style="flex:1">${a}</b><span style="font-weight:500;text-align:right">${b}</span></li>`;
 const list = (x, mt = 20) => `<ul style="list-style:none;margin:${mt}px 0 0;padding:0;border-bottom:2px solid #000">${x}</ul>`;
 
