@@ -25,5 +25,7 @@
 @foreach (['vendor/fflate.js', 'vendor/papaparse.min.js', 'js/import.js', 'js/assets.js', 'js/lang.js', 'js/ui.js', 'js/server.js', 'js/wide.js', 'js/app.js'] as $script)
 <script src="{{ $file($script) }}"></script>
 @endforeach
+<script data-goatcounter="https://mariusdev.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

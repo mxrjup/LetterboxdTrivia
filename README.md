@@ -174,6 +174,7 @@ The tests use invented players, invented TMDB and Letterboxd servers, and an inv
 
 - The server saves only the username, and the title, year, rating and heart of each film. All of this is public on Letterboxd.
 - TMDB gets only a title and a year. Letterboxd gets only requests for public pages: the film list and the RSS feed of a player.
+- [GoatCounter](https://www.goatcounter.com) counts the visits. It gets the address of the page that a phone opens, which can contain a room code, but no username or film.
 - "Delete my data" removes the player, their library and the films that no other player has.
 - Never commit a real Letterboxd export. `.gitignore` blocks ZIP files.
 
